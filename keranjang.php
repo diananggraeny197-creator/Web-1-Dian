@@ -47,7 +47,15 @@ unset($_SESSION['info']);
                 <a href="index.php">Beranda</a>
                 <a href="produk.php">Produk</a>
                 <a href="keranjang.php">Keranjang</a>
-                <a href="pesanan.php">Pesanan</a>
+                <?php if (isset($_SESSION['id_pelanggan'])): ?>
+                    <a href="pesanan.php">Pesanan</a>
+                    <a href="profil.php">Profil</a>
+                    <a href="logout.php" class="btn btn-outline btn-sm">Keluar</a>
+                <?php else: ?>
+                    <a href="pesanan.php">Pesanan</a>
+                    <a href="login.php" class="btn btn-outline btn-sm">Masuk</a>
+                    <a href="register.php" class="btn btn-primary btn-sm">Daftar</a>
+                <?php endif; ?>
             </nav>
         </div>
     </header>

@@ -34,7 +34,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (empty($errors)) {
-        if ($namaGambar && !move_uploaded_file($_FILES['gambar']['tmp_name'], '../images/produk/' . $namaGambar)) {
+        $uploadDir = '../uploads/produk/';
+        if (!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0755, true);
+        }
+        if ($namaGambar && !move_uploaded_file($_FILES['gambar']['tmp_name'], $uploadDir . $namaGambar)) {
             $errors[] = 'Gagal menyimpan gambar.';
             $namaGambar = null;
         }

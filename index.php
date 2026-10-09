@@ -21,7 +21,15 @@ $produkTerbaru = $stmt->get_result();
                 <a href="index.php">Beranda</a>
                 <a href="produk.php">Produk</a>
                 <a href="keranjang.php">Keranjang</a>
-                <a href="pesanan.php">Pesanan</a>
+                <?php if (isset($_SESSION['id_pelanggan'])): ?>
+                    <a href="pesanan.php">Pesanan</a>
+                    <a href="profil.php">Profil</a>
+                    <a href="logout.php" class="btn btn-outline btn-sm">Keluar</a>
+                <?php else: ?>
+                    <a href="pesanan.php">Pesanan</a>
+                    <a href="login.php" class="btn btn-outline btn-sm">Masuk</a>
+                    <a href="register.php" class="btn btn-primary btn-sm">Daftar</a>
+                <?php endif; ?>
             </nav>
         </div>
     </header>
@@ -40,8 +48,8 @@ $produkTerbaru = $stmt->get_result();
             <?php while ($p = $produkTerbaru->fetch_assoc()): ?>
                 <div class="card produk-card">
                     <div class="produk-gambar">
-                        <?php if ($p['gambar'] && file_exists('images/produk/' . $p['gambar'])): ?>
-                            <img src="images/produk/<?= htmlspecialchars($p['gambar']) ?>" alt="<?= htmlspecialchars($p['nama_produk']) ?>">
+                        <?php if ($p['gambar'] && file_exists('uploads/produk/' . $p['gambar'])): ?>
+                            <img src="uploads/produk/<?= htmlspecialchars($p['gambar']) ?>" alt="<?= htmlspecialchars($p['nama_produk']) ?>">
                         <?php else: ?>
                             <span class="placeholder">📦</span>
                         <?php endif; ?>

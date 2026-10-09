@@ -8,17 +8,58 @@ if (!$keranjang) {
     exit;
 }
 
+if (!isset($_SESSION['id_pelanggan'])) {
+    header('Location: login.php?redirect=checkout.php');
+    exit;
+}
+
+$idPelanggan = (int)$_SESSION['id_pelanggan'];
+
+$stmt = $conn->prepare('SELECT * FROM pelanggan WHERE id_pelanggan = ?');
+$stmt->bind_param('i', $idPelanggan);
+$stmt->execute();
+$pelanggan = $stmt->get_result()->fetch_assoc();
+
+if (!$pelanggan) {
+    session_destroy();
+    header('Location: login.php');
+    exit;
+}
+
+function hitungJarak($lat1, $lon1, $lat2, $lon2) {
+    $earthRadius = 6371;
+    $latFrom = deg2rad($lat1);
+    $lonFrom = deg2rad($lon1);
+    $latTo = deg2rad($lat2);
+    $lonTo = deg2rad($lon2);
+    $latDelta = $latTo - $latFrom;
+    $lonDelta = $lonTo - $lonFrom;
+    $angle = 2 * asin(sqrt(pow(sin($latDelta / 2), 2) + cos($latFrom) * cos($latTo) * pow(sin($lonDelta / 2), 2)));
+    return $angle * $earthRadius;
+}
+
+$tokoLat = -6.901827052966121;
+$tokoLng = 109.6593581681532;
+$ongkirPerKm = 3000;
+
+$jarakKm = null;
+$ongkir = 0;
+if ($pelanggan['latitude'] && $pelanggan['longitude']) {
+    $jarakKm = hitungJarak($tokoLat, $tokoLng, (float)$pelanggan['latitude'], (float)$pelanggan['longitude']);
+    $ongkir = ceil($jarakKm) * $ongkirPerKm;
+}
+
+$subtotal = 0;
+foreach ($keranjang as $item) {
+    $subtotal += $item['harga'] * $item['jumlah'];
+}
+$totalBayar = $subtotal + $ongkir;
+
 $errors = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $nama   = trim($_POST['nama'] ?? '');
-    $no_hp  = trim($_POST['no_hp'] ?? '');
-    $alamat = trim($_POST['alamat'] ?? '');
     $metode = $_POST['metode'] ?? '';
 
-    if ($nama === '')   $errors[] = 'Nama wajib diisi.';
-    if ($no_hp === '')  $errors[] = 'Nomor HP wajib diisi.';
-    if ($alamat === '') $errors[] = 'Alamat wajib diisi.';
     if (!in_array($metode, ['COD', 'Transfer'], true)) $errors[] = 'Pilih metode pembayaran.';
     if (empty($_FILES['bukti']['name']) && $metode === 'Transfer') {
         $errors[] = 'Unggah bukti transfer terlebih dahulu.';
@@ -38,11 +79,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $namaBukti = time() . '_' . rand(1000, 9999) . '.' . $ekstensi;
         }
-    } elseif (!empty($errors) && !empty($_FILES['bukti']['name'])) {
-        // file hadir tapi ada error lain, tetap cek bisa diabaikan
     }
 
-    // Validasi stok
     if (empty($errors)) {
         foreach ($keranjang as $item) {
             $q = $conn->prepare('SELECT stok FROM produk WHERE id_produk = ?');
@@ -64,20 +102,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (empty($errors)) {
-        $total = 0;
-        foreach ($keranjang as $item) {
-            $total += $item['harga'] * $item['jumlah'];
-        }
-
         mysqli_begin_transaction($conn);
         try {
-            $stmt = $conn->prepare('INSERT INTO pelanggan (nama, no_hp, alamat) VALUES (?, ?, ?)');
-            $stmt->bind_param('sss', $nama, $no_hp, $alamat);
-            $stmt->execute();
-            $idPelanggan = $conn->insert_id;
-
-            $stmt = $conn->prepare('INSERT INTO pesanan (id_pelanggan, total, metode_pembayaran, bukti_transfer, status_pesanan) VALUES (?, ?, ?, ?, "Menunggu")');
-            $stmt->bind_param('iiss', $idPelanggan, $total, $metode, $namaBukti);
+            $stmt = $conn->prepare('INSERT INTO pesanan (id_pelanggan, total, ongkir, jarak_km, metode_pembayaran, bukti_transfer, status_pesanan) VALUES (?, ?, ?, ?, ?, ?, "Menunggu")');
+            $stmt->bind_param('iiidss', $idPelanggan, $totalBayar, $ongkir, $jarakKm, $metode, $namaBukti);
             $stmt->execute();
             $idPesanan = $conn->insert_id;
 
@@ -92,7 +120,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             mysqli_commit($conn);
 
-            $_SESSION['id_pelanggan'] = $idPelanggan;
             unset($_SESSION['keranjang']);
 
             header('Location: pesanan.php?baru=1');
@@ -121,6 +148,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <a href="produk.php">Produk</a>
                 <a href="keranjang.php">Keranjang</a>
                 <a href="pesanan.php">Pesanan</a>
+                <a href="profil.php">Profil</a>
+                <a href="logout.php" class="btn btn-outline btn-sm">Keluar</a>
             </nav>
         </div>
     </header>
@@ -136,20 +165,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <form method="post" enctype="multipart/form-data" class="checkout-form">
                 <div class="form-group">
                     <label>Nama</label>
-                    <input type="text" name="nama" value="<?= htmlspecialchars($_POST['nama'] ?? '') ?>" required>
+                    <input type="text" value="<?= htmlspecialchars($pelanggan['nama']) ?>" readonly style="background:#f5f5f5;">
                 </div>
                 <div class="form-group">
                     <label>Nomor HP</label>
-                    <input type="text" name="no_hp" value="<?= htmlspecialchars($_POST['no_hp'] ?? '') ?>" required>
+                    <input type="text" value="<?= htmlspecialchars($pelanggan['no_hp']) ?>" readonly style="background:#f5f5f5;">
                 </div>
                 <div class="form-group">
-                    <label>Alamat</label>
-                    <textarea name="alamat" rows="3" required><?= htmlspecialchars($_POST['alamat'] ?? '') ?></textarea>
+                    <label>Alamat Pengiriman</label>
+                    <textarea rows="3" readonly style="background:#f5f5f5;"><?= htmlspecialchars($pelanggan['alamat']) ?></textarea>
+                    <p class="hint">Ubah alamat di <a href="profil.php">Profil</a>.</p>
                 </div>
 
                 <div class="form-group">
                     <label>Metode Pembayaran</label>
-                    <label class="radio"><input type="radio" name="metode" value="COD" <?= (($_POST['metode'] ?? '') === 'COD') ? 'checked' : '' ?> required> COD (bayar saat barang datang)</label>
+                    <label class="radio"><input type="radio" name="metode" value="COD" <?= (($_POST['metode'] ?? '') === 'COD' || !isset($_POST['metode'])) ? 'checked' : '' ?> required> COD (bayar saat barang datang)</label>
                     <label class="radio"><input type="radio" name="metode" value="Transfer" <?= (($_POST['metode'] ?? '') === 'Transfer') ? 'checked' : '' ?>> Transfer (upload bukti)</label>
                 </div>
 
@@ -158,7 +188,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <input type="file" name="bukti" accept=".jpg,.jpeg,.png,.webp">
                 </div>
 
-                <button type="submit" class="btn btn-primary">Buat Pesanan</button>
+                <button type="submit" class="btn btn-primary btn-block">Buat Pesanan</button>
             </form>
 
             <div class="checkout-ringkasan">
@@ -166,9 +196,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <table class="table">
                     <thead><tr><th>Produk</th><th>Jml</th><th>Subtotal</th></tr></thead>
                     <tbody>
-                        <?php
-                        $total = 0;
-                        foreach ($keranjang as $item): $total += $item['harga'] * $item['jumlah']; ?>
+                        <?php foreach ($keranjang as $item): ?>
                             <tr>
                                 <td><?= htmlspecialchars($item['nama']) ?></td>
                                 <td><?= (int)$item['jumlah'] ?></td>
@@ -176,7 +204,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
-                    <tfoot><tr><th colspan="2" class="text-right">Total</th><th><?= rupiah($total) ?></th></tr></tfoot>
+                    <tfoot>
+                        <tr><td colspan="2" class="text-right">Subtotal</td><td><?= rupiah($subtotal) ?></td></tr>
+                        <?php if ($jarakKm !== null): ?>
+                            <tr><td colspan="2" class="text-right">Ongkir (~<?= number_format($jarakKm, 1) ?> km × Rp 3.000)</td><td><?= rupiah($ongkir) ?></td></tr>
+                        <?php else: ?>
+                            <tr><td colspan="2" class="text-right">Ongkir</td><td><span class="hint">Isi koordinat di Profil untuk hitung otomatis</span></td></tr>
+                        <?php endif; ?>
+                        <tr><th colspan="2" class="text-right">Total Bayar</th><th><?= rupiah($totalBayar) ?></th></tr>
+                    </tfoot>
                 </table>
             </div>
         </div>

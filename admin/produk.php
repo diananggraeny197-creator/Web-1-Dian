@@ -48,8 +48,8 @@ $info = isset($_GET['info']) ? $_GET['info'] : '';
                     <tr>
                         <td><?= (int)$p['id_produk'] ?></td>
                         <td>
-                            <?php if ($p['gambar'] && file_exists('../images/produk/' . $p['gambar'])): ?>
-                                <img src="../images/produk/<?= htmlspecialchars($p['gambar']) ?>" class="thumb" alt="">
+                            <?php if ($p['gambar'] && file_exists('../uploads/produk/' . $p['gambar'])): ?>
+                                <img src="../uploads/produk/<?= htmlspecialchars($p['gambar']) ?>" class="thumb" alt="">
                             <?php else: ?>
                                 —
                             <?php endif; ?>

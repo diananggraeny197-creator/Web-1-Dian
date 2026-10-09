@@ -17,8 +17,12 @@ CREATE TABLE admin (
 CREATE TABLE pelanggan (
     id_pelanggan INT AUTO_INCREMENT PRIMARY KEY,
     nama VARCHAR(100) NOT NULL,
+    email VARCHAR(100) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
     no_hp VARCHAR(20) NOT NULL,
     alamat TEXT NOT NULL,
+    latitude DECIMAL(10, 8) DEFAULT NULL,
+    longitude DECIMAL(11, 8) DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -38,6 +42,8 @@ CREATE TABLE pesanan (
     id_pelanggan INT NOT NULL,
     tanggal DATETIME DEFAULT CURRENT_TIMESTAMP,
     total INT NOT NULL,
+    ongkir INT NOT NULL DEFAULT 0,
+    jarak_km DECIMAL(6, 2) DEFAULT NULL,
     metode_pembayaran ENUM('COD','Transfer') NOT NULL,
     bukti_transfer VARCHAR(255),
     status_pesanan ENUM('Menunggu','Diproses','Dikirim','Selesai','Dibatalkan') DEFAULT 'Menunggu',
@@ -53,6 +59,17 @@ CREATE TABLE detail_pesanan (
     harga INT NOT NULL,
     FOREIGN KEY (id_pesanan) REFERENCES pesanan(id_pesanan) ON DELETE CASCADE,
     FOREIGN KEY (id_produk) REFERENCES produk(id_produk)
+);
+
+-- ---------- tabel pesan (chat) ----------
+CREATE TABLE pesan (
+    id_pesan INT AUTO_INCREMENT PRIMARY KEY,
+    id_pesanan INT NOT NULL,
+    pengirim ENUM('pelanggan','admin') NOT NULL,
+    isi TEXT NOT NULL,
+    dibaca TINYINT(1) DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (id_pesanan) REFERENCES pesanan(id_pesanan) ON DELETE CASCADE
 );
 
 -- ---------- data awal ----------
@@ -71,4 +88,5 @@ INSERT INTO produk (nama_produk, kategori, harga, stok, gambar) VALUES
 ('Mie Instan 1 Dus',    'Mie',     120000, 20, NULL),
 ('Kecap Manis 600ml',   'Kecap',   16000, 35, NULL),
 ('Snack Keripik 200g',  'Snack',   12000, 30, NULL),
-('Roti Tawar',          'Roti',    13000, 15, NULL);
+('Roti Tawar',          'Roti',    13000, 15, NULL),
+('Banana Milk Bites',   'Snack',   12000, 25, NULL);

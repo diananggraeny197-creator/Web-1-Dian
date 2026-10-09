@@ -41,9 +41,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['aksi'])) {
         } elseif (in_array($aksi, ['Diproses', 'Dikirim', 'Selesai'], true)) {
             $alur = ['Menunggu' => ['Diproses'], 'Diproses' => ['Dikirim'], 'Dikirim' => ['Selesai'], 'Selesai' => []];
             if (in_array($aksi, $alur[$pesanan['status_pesanan']] ?? [], true)) {
+                // 1. Update status pesanan di database
                 $stmt = $conn->prepare('UPDATE pesanan SET status_pesanan = ? WHERE id_pesanan = ?');
                 $stmt->bind_param('si', $aksi, $idPesanan);
                 $stmt->execute();
+
+                // 2. Tentukan isi pesan otomatis untuk pembeli
+                $pesanOtomatis = "";
+                if ($aksi === 'Diproses') {
+                    $pesanOtomatis = "📦 Status Pesanan: Pesanan kamu sedang dikemas oleh toko!";
+                } elseif ($aksi === 'Dikirim') {
+                    $pesanOtomatis = "🛵 Status Pesanan: Pesanan kamu sedang diantar oleh kurir!";
+                } elseif ($aksi === 'Selesai') {
+                    $pesanOtomatis = "🎉 Status Pesanan: Pesanan kamu telah selesai/diterima. Terima kasih sudah berbelanja!";
+                }
+
+                // 3. Masukkan pesan ke tabel pesan (memicu notifikasi di chat pembeli)
+                if ($pesanOtomatis !== "") {
+                    $stmtPesan = $conn->prepare("INSERT INTO pesan (id_pesanan, pengirim, isi) VALUES (?, 'admin', ?)");
+                    $stmtPesan->bind_param("is", $idPesanan, $pesanOtomatis);
+                    $stmtPesan->execute();
+                }
+
                 $info = 'Status pesanan #' . $idPesanan . ' menjadi ' . $aksi . '.';
             } else {
                 $info = 'Transisi status tidak valid dari ' . $pesanan['status_pesanan'] . '.';
@@ -145,6 +164,9 @@ if ($detailPesanan > 0) {
 
         <?php if ($detailItems): ?>
             <h3>Isi Pesanan #<?= $detailPesanan ?></h3>
+            <div style="margin-bottom:12px;">
+                <a href="chat_admin.php?id=<?= $detailPesanan ?>" class="btn btn-primary btn-sm">💬 Chat Pelanggan</a>
+            </div>
             <table class="table">
                 <thead><tr><th>Produk</th><th>Harga</th><th>Jumlah</th><th>Subtotal</th></tr></thead>
                 <tbody>

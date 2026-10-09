@@ -19,8 +19,8 @@ if ($produk) {
     $stmt->bind_param('i', $id);
     $stmt->execute();
 
-    if ($produk['gambar'] && file_exists('../images/produk/' . $produk['gambar'])) {
-        unlink('../images/produk/' . $produk['gambar']);
+    if ($produk['gambar'] && file_exists('../uploads/produk/' . $produk['gambar'])) {
+        unlink('../uploads/produk/' . $produk['gambar']);
     }
 }
 

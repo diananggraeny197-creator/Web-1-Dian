@@ -46,7 +46,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <a href="index.php">Beranda</a>
                 <a href="produk.php">Produk</a>
                 <a href="keranjang.php">Keranjang</a>
-                <a href="pesanan.php">Pesanan</a>
+                <?php if (isset($_SESSION['id_pelanggan'])): ?>
+                    <a href="pesanan.php">Pesanan</a>
+                    <a href="profil.php">Profil</a>
+                    <a href="logout.php" class="btn btn-outline btn-sm">Keluar</a>
+                <?php else: ?>
+                    <a href="pesanan.php">Pesanan</a>
+                    <a href="login.php" class="btn btn-outline btn-sm">Masuk</a>
+                    <a href="register.php" class="btn btn-primary btn-sm">Daftar</a>
+                <?php endif; ?>
             </nav>
         </div>
     </header>
@@ -56,8 +64,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <div class="detail-produk">
             <div class="produk-gambar besar">
-                <?php if ($produk['gambar'] && file_exists('images/produk/' . $produk['gambar'])): ?>
-                    <img src="images/produk/<?= htmlspecialchars($produk['gambar']) ?>" alt="<?= htmlspecialchars($produk['nama_produk']) ?>">
+                <?php if ($produk['gambar'] && file_exists('uploads/produk/' . $produk['gambar'])): ?>
+                    <img src="uploads/produk/<?= htmlspecialchars($produk['gambar']) ?>" alt="<?= htmlspecialchars($produk['nama_produk']) ?>">
                 <?php else: ?>
                     <span class="placeholder">📦</span>
                 <?php endif; ?>

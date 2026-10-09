@@ -3,8 +3,8 @@ uploads/bukti/*
 !uploads/bukti/.gitkeep
 
 # Gambar produk yang di-upload lewat admin
-images/produk/*
-!images/produk/.gitkeep
+uploads/produk/*
+!uploads/produk/.gitkeep
 
 # Log & file sementara
 *.log

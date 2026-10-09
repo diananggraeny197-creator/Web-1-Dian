@@ -41,7 +41,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = 'Upload gambar gagal.';
         } else {
             $namaGambar = time() . '_' . rand(1000, 9999) . '.' . $ekstensi;
-            move_uploaded_file($file['tmp_name'], '../images/produk/' . $namaGambar);
+            $uploadDir = '../uploads/produk/';
+            if (!is_dir($uploadDir)) {
+                mkdir($uploadDir, 0755, true);
+            }
+            move_uploaded_file($file['tmp_name'], $uploadDir . $namaGambar);
         }
     }
 
