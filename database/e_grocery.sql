@@ -1,0 +1,74 @@
+-- ============================================================
+-- E-Grocery Database Setup (Versi Pemula)
+-- Jalankan di phpMyAdmin atau: mysql -u root < database/e-grocery.sql
+-- ============================================================
+
+CREATE DATABASE IF NOT EXISTS e_grocery CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+USE e_grocery;
+
+-- ---------- tabel admin ----------
+CREATE TABLE admin (
+    id_admin INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL
+);
+
+-- ---------- tabel pelanggan ----------
+CREATE TABLE pelanggan (
+    id_pelanggan INT AUTO_INCREMENT PRIMARY KEY,
+    nama VARCHAR(100) NOT NULL,
+    no_hp VARCHAR(20) NOT NULL,
+    alamat TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ---------- tabel produk ----------
+CREATE TABLE produk (
+    id_produk INT AUTO_INCREMENT PRIMARY KEY,
+    nama_produk VARCHAR(100) NOT NULL,
+    kategori ENUM('Beras','Minyak','Gula','Telur','Roti','Mie','Kecap','Snack','Lainnya') NOT NULL,
+    harga INT NOT NULL,
+    stok INT NOT NULL DEFAULT 0,
+    gambar VARCHAR(255)
+);
+
+-- ---------- tabel pesanan ----------
+CREATE TABLE pesanan (
+    id_pesanan INT AUTO_INCREMENT PRIMARY KEY,
+    id_pelanggan INT NOT NULL,
+    tanggal DATETIME DEFAULT CURRENT_TIMESTAMP,
+    total INT NOT NULL,
+    metode_pembayaran ENUM('COD','Transfer') NOT NULL,
+    bukti_transfer VARCHAR(255),
+    status_pesanan ENUM('Menunggu','Diproses','Dikirim','Selesai','Dibatalkan') DEFAULT 'Menunggu',
+    FOREIGN KEY (id_pelanggan) REFERENCES pelanggan(id_pelanggan)
+);
+
+-- ---------- tabel detail_pesanan ----------
+CREATE TABLE detail_pesanan (
+    id_detail INT AUTO_INCREMENT PRIMARY KEY,
+    id_pesanan INT NOT NULL,
+    id_produk INT NOT NULL,
+    jumlah INT NOT NULL,
+    harga INT NOT NULL,
+    FOREIGN KEY (id_pesanan) REFERENCES pesanan(id_pesanan) ON DELETE CASCADE,
+    FOREIGN KEY (id_produk) REFERENCES produk(id_produk)
+);
+
+-- ---------- data awal ----------
+-- Akun admin default: username = admin, password = admin123
+INSERT INTO admin (username, password) VALUES
+('admin', '$2y$10$9Ltg2Q8/CxDWq3HEWVh3Ue8UQ.AkGdNvuXefNR6weVaUVATqMHrZu');
+
+-- Produk contoh (tanpa gambar; admin bisa upload lewat CRUD)
+INSERT INTO produk (nama_produk, kategori, harga, stok, gambar) VALUES
+('Beras Premium 5kg',   'Beras',   75000, 50, NULL),
+('Beras Medium 5kg',    'Beras',   60000, 30, NULL),
+('Minyak Goreng 1L',    'Minyak',  18000, 40, NULL),
+('Minyak Goreng 2L',    'Minyak',  35000, 25, NULL),
+('Gula Pasir 1kg',      'Gula',    17000, 60, NULL),
+('Telur Ayam 1kg',      'Telur',   28000, 45, NULL),
+('Mie Instan 1 Dus',    'Mie',     120000, 20, NULL),
+('Kecap Manis 600ml',   'Kecap',   16000, 35, NULL),
+('Snack Keripik 200g',  'Snack',   12000, 30, NULL),
+('Roti Tawar',          'Roti',    13000, 15, NULL);

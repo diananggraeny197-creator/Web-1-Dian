@@ -1,0 +1,16 @@
+# Uploads (bukti transfer pelanggan)
+uploads/bukti/*
+!uploads/bukti/.gitkeep
+
+# Gambar produk yang di-upload lewat admin
+images/produk/*
+!images/produk/.gitkeep
+
+# Log & file sementara
+*.log
+Thumbs.db
+.DS_Store
+
+# PHP / MySQL
+*.sql.tmp
+php.ini

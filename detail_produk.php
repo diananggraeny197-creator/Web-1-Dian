@@ -1,0 +1,93 @@
+<?php
+require_once 'config/koneksi.php';
+
+$id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+
+$stmt = $conn->prepare('SELECT * FROM produk WHERE id_produk = ?');
+$stmt->bind_param('i', $id);
+$stmt->execute();
+$produk = $stmt->get_result()->fetch_assoc();
+
+if (!$produk) {
+    die('Produk tidak ditemukan.');
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $jumlah = isset($_POST['jumlah']) ? max(1, (int)$_POST['jumlah']) : 1;
+
+    if ($jumlah > $produk['stok']) {
+        $error = 'Jumlah melebihi stok yang tersedia (' . $produk['stok'] . ').';
+    } else {
+        $_SESSION['keranjang'][$produk['id_produk']] = [
+            'id_produk' => $produk['id_produk'],
+            'nama'      => $produk['nama_produk'],
+            'harga'     => (int)$produk['harga'],
+            'jumlah'    => $jumlah,
+            'stok'      => (int)$produk['stok']
+        ];
+        header('Location: keranjang.php');
+        exit;
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= htmlspecialchars($produk['nama_produk']) ?> - E-Grocery</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="navbar">
+        <div class="container nav-inner">
+            <a href="index.php" class="logo">🛒 E-Grocery</a>
+            <nav>
+                <a href="index.php">Beranda</a>
+                <a href="produk.php">Produk</a>
+                <a href="keranjang.php">Keranjang</a>
+                <a href="pesanan.php">Pesanan</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container">
+        <a href="produk.php" class="back-link">&larr; Kembali ke produk</a>
+
+        <div class="detail-produk">
+            <div class="produk-gambar besar">
+                <?php if ($produk['gambar'] && file_exists('images/produk/' . $produk['gambar'])): ?>
+                    <img src="images/produk/<?= htmlspecialchars($produk['gambar']) ?>" alt="<?= htmlspecialchars($produk['nama_produk']) ?>">
+                <?php else: ?>
+                    <span class="placeholder">📦</span>
+                <?php endif; ?>
+            </div>
+
+            <div class="produk-info">
+                <span class="kategori"><?= htmlspecialchars($produk['kategori']) ?></span>
+                <h1><?= htmlspecialchars($produk['nama_produk']) ?></h1>
+                <p class="harga besar"><?= rupiah($produk['harga']) ?></p>
+                <p class="stok">Stok tersedia: <?= (int)$produk['stok'] ?></p>
+
+                <?php if (isset($error)): ?>
+                    <div class="alert alert-error"><?= htmlspecialchars($error) ?></div>
+                <?php endif; ?>
+
+                <?php if ($produk['stok'] > 0): ?>
+                    <form method="post" class="add-form">
+                        <label for="jumlah">Jumlah</label>
+                        <input type="number" id="jumlah" name="jumlah" value="1" min="1" max="<?= (int)$produk['stok'] ?>">
+                        <button type="submit" class="btn btn-primary">Tambah ke Keranjang</button>
+                    </form>
+                <?php else: ?>
+                    <p class="alert alert-error">Stok habis, mohon menunggu.</p>
+                <?php endif; ?>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="container">© <?= date('Y') ?> E-Grocery - Toko Sembako Online</div>
+    </footer>
+</body>
+</html>
