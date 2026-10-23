@@ -1,9 +1,11 @@
 <?php
 require_once 'auth_check.php';
 require_once '../config/koneksi.php';
+require_once '../includes/notifications.php';
 
 $produk = $conn->query('SELECT * FROM produk ORDER BY id_produk DESC');
 $info = isset($_GET['info']) ? $_GET['info'] : '';
+$notifData = $GLOBALS['unreadData'] ?? ['chat'=>0,'orders'=>0,'is_admin'=>false,'is_customer'=>false,'user_id'=>0];
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -12,15 +14,16 @@ $info = isset($_GET['info']) ? $_GET['info'] : '';
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kelola Produk - E-Grocery Admin</title>
     <link rel="stylesheet" href="../css/style.css">
+    <script src="../js/notifications.js"></script>
 </head>
 <body>
     <header class="navbar navbar-admin">
         <div class="container nav-inner">
             <a href="index.php" class="logo">🛒 E-Grocery Admin</a>
             <nav>
-                <a href="index.php">Dashboard</a>
+                <a href="index.php">Dashboard <span class="badge" data-notif-badge="chat" style="margin-left:4px; display:<?= $notifData['chat'] > 0 ? 'inline-flex' : 'none' ?>;"><?= $notifData['chat'] ?></span></a>
                 <a href="produk.php">Produk</a>
-                <a href="pesanan.php">Pesanan</a>
+                <a href="pesanan.php">Pesanan <span class="badge" data-notif-badge="orders" style="margin-left:4px; display:<?= $notifData['orders'] > 0 ? 'inline-flex' : 'none' ?>;"><?= $notifData['orders'] ?></span></a>
                 <a href="logout.php" onclick="return confirm('Logout?');">Logout</a>
             </nav>
         </div>
@@ -70,5 +73,12 @@ $info = isset($_GET['info']) ? $_GET['info'] : '';
             </tbody>
         </table>
     </main>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            if (window.EGroceryNotifications) {
+                window.EGroceryNotifications.init(<?= json_encode($notifData) ?>);
+            }
+        });
+    </script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 <?php
 require_once 'auth_check.php';
 require_once '../config/koneksi.php';
+require_once '../includes/notifications.php';
 
 $info = isset($_GET['info']) ? $_GET['info'] : '';
 
@@ -77,31 +78,33 @@ $pesanan = $conn->query('SELECT p.*, pel.nama, pel.no_hp, pel.alamat
                          FROM pesanan p JOIN pelanggan pel ON p.id_pelanggan = pel.id_pelanggan
                          ORDER BY p.id_pesanan DESC');
 
-$detailPesanan = isset($_GET['detail']) ? (int)$_GET['detail'] : 0;
-$detailItems = null;
-if ($detailPesanan > 0) {
-    $stmt = $conn->prepare('SELECT dp.*, pr.nama_produk FROM detail_pesanan dp LEFT JOIN produk pr ON dp.id_produk = pr.id_produk WHERE dp.id_pesanan = ?');
-    $stmt->bind_param('i', $detailPesanan);
-    $stmt->execute();
-    $detailItems = $stmt->get_result();
+// Get unread message counts per order
+$unreadPerOrder = [];
+$stmt = $conn->query("SELECT id_pesanan, COUNT(*) as unread_count FROM pesan WHERE pengirim = 'pelanggan' AND dibaca = 0 GROUP BY id_pesanan");
+while ($row = $stmt->fetch_assoc()) {
+    $unreadPerOrder[(int)$row['id_pesanan']] = (int)$row['unread_count'];
 }
+
+// For nav badges
+$notifData = $GLOBALS['unreadData'] ?? ['chat'=>0,'orders'=>0,'is_admin'=>false,'is_customer'=>false,'user_id'=>0];
+$unreadChat = $notifData['chat'];
+$ordersWithUnread = $notifData['orders'];
 ?>
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kelola Pesanan - E-Grocery Admin</title>
     <link rel="stylesheet" href="../css/style.css">
+    <script src="../js/notifications.js"></script>
 </head>
 <body>
     <header class="navbar navbar-admin">
         <div class="container nav-inner">
             <a href="index.php" class="logo">🛒 E-Grocery Admin</a>
             <nav>
-                <a href="index.php">Dashboard</a>
+                <a href="index.php">Dashboard <span class="badge" data-notif-badge="chat" style="margin-left:4px; display:<?= $unreadChat > 0 ? 'inline-flex' : 'none' ?>;"><?= $unreadChat ?></span></a>
                 <a href="produk.php">Produk</a>
-                <a href="pesanan.php">Pesanan</a>
+                <a href="pesanan.php">Pesanan <span class="badge" data-notif-badge="orders" style="margin-left:4px; display:<?= $ordersWithUnread > 0 ? 'inline-flex' : 'none' ?>;"><?= $ordersWithUnread ?></span></a>
                 <a href="logout.php" onclick="return confirm('Logout?');">Logout</a>
             </nav>
         </div>
@@ -118,12 +121,16 @@ if ($detailPesanan > 0) {
             <p class="empty">Belum ada pesanan.</p>
         <?php else: ?>
             <?php while ($o = $pesanan->fetch_assoc()): ?>
+                <?php $unreadCount = $unreadPerOrder[(int)$o['id_pesanan']] ?? 0; ?>
                 <div class="card order-card">
                     <div class="order-head">
                         <div>
                             <strong>#<?= (int)$o['id_pesanan'] ?></strong> —
                             <?= htmlspecialchars($o['nama']) ?> (<?= htmlspecialchars($o['no_hp']) ?>) —
                             <?= date('d M Y H:i', strtotime($o['tanggal'])) ?>
+                            <?php if ($unreadCount > 0): ?>
+                                <span class="badge badge-diproses" style="margin-left:8px; background:#fff3cd; color:#856404;">💬 <?= $unreadCount ?> baru</span>
+                            <?php endif; ?>
                         </div>
                         <span class="badge badge-<?= strtolower($o['status_pesanan']) ?>"><?= htmlspecialchars($o['status_pesanan']) ?></span>
                     </div>
@@ -136,7 +143,7 @@ if ($detailPesanan > 0) {
                         <?php endif; ?>
                     </p>
 
-                    <a href="?detail=<?= (int)$o['id_pesanan'] ?>" class="btn btn-outline btn-sm">Lihat Isi Pesanan</a>
+                    <a href="detail_pesanan.php?id=<?= (int)$o['id_pesanan'] ?>" class="btn btn-outline btn-sm">Lihat Detail</a>
 
                     <form method="post" class="form-inline status-form" onsubmit="return confirm('Ubah status pesanan ini?')">
                         <input type="hidden" name="id_pesanan" value="<?= (int)$o['id_pesanan'] ?>">
@@ -160,29 +167,14 @@ if ($detailPesanan > 0) {
                     <?php endif; ?>
                 </div>
             <?php endwhile; ?>
-        <?php endif; ?>
-
-        <?php if ($detailItems): ?>
-            <h3>Isi Pesanan #<?= $detailPesanan ?></h3>
-            <div style="margin-bottom:12px;">
-                <a href="chat_admin.php?id=<?= $detailPesanan ?>" class="btn btn-primary btn-sm">💬 Chat Pelanggan</a>
-            </div>
-            <table class="table">
-                <thead><tr><th>Produk</th><th>Harga</th><th>Jumlah</th><th>Subtotal</th></tr></thead>
-                <tbody>
-                    <?php $total = 0; ?>
-                    <?php while ($d = $detailItems->fetch_assoc()): $total += $d['harga'] * $d['jumlah']; ?>
-                        <tr>
-                            <td><?= htmlspecialchars($d['nama_produk'] ?? 'Produk terhapus') ?></td>
-                            <td><?= rupiah($d['harga']) ?></td>
-                            <td><?= (int)$d['jumlah'] ?></td>
-                            <td><?= rupiah($d['harga'] * $d['jumlah']) ?></td>
-                        </tr>
-                    <?php endwhile; ?>
-                </tbody>
-                <tfoot><tr><th colspan="3" class="text-right">Total</th><th><?= rupiah($total) ?></th></tr></tfoot>
-            </table>
-        <?php endif; ?>
+<?php endif; ?>
     </main>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            if (window.EGroceryNotifications) {
+                window.EGroceryNotifications.init(<?= json_encode($notifData) ?>);
+            }
+        });
+    </script>
 </body>
 </html>

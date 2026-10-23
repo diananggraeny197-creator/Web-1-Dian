@@ -8,6 +8,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 require_once __DIR__ . '/../config/koneksi.php';
+require_once __DIR__ . '/../includes/notifications.php';
 
 if (!isset($_SESSION['id_admin'])) {
     header('Location: login.php');
@@ -68,6 +69,7 @@ $lastId = 0;
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Chat Admin - Pesanan #<?= $idPesanan ?></title>
     <link rel="stylesheet" href="../css/style.css">
+    <script src="../js/notifications.js"></script>
     <style>
         .chat-container { display: flex; flex-direction: column; height: calc(100vh - 180px); max-height: 600px; background: #fff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.08); overflow: hidden; }
         .chat-header { background: #1f7a4d; color: #fff; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; }
@@ -98,7 +100,10 @@ $lastId = 0;
                     <strong>Pelanggan: <?= htmlspecialchars($pesanan['nama']) ?></strong>
                     <span class="badge badge-<?= strtolower($pesanan['status_pesanan']) ?>" style="margin-left:10px;"><?= htmlspecialchars($pesanan['status_pesanan']) ?></span>
                 </div>
-                <button type="button" id="btnNotification" class="btn btn-outline btn-sm" style="color: #fff; border: 1px solid #fff; background: rgba(255,255,255,0.2); cursor: pointer; padding: 5px 10px;">🔔 Tes / Aktifkan Notif</button>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <span id="notifStatus" class="badge" style="font-size:.7rem; padding:3px 8px;"></span>
+                    <button type="button" id="btnNotification" class="btn btn-outline btn-sm" style="color: #fff; border: 1px solid #fff; background: rgba(255,255,255,0.2); cursor: pointer; padding: 5px 10px;">🔔 Aktifkan Notif</button>
+                </div>
             </div>
             <div class="chat-messages" id="chatMessages">
                 <?php if ($pesanList->num_rows === 0): ?>
@@ -106,13 +111,11 @@ $lastId = 0;
                 <?php else: ?>
                     <?php while ($msg = $pesanList->fetch_assoc()): ?>
                         <?php $lastId = max($lastId, (int)$msg['id_pesan']); ?>
-                        <div class="message <?= $msg['pengirim'] === 'admin' ? 'sent' : 'received' ?>">
+                        <div class="message <?= $msg['pengirim'] === 'admin' ? 'sent' : 'received' ?>" data-msg-id="<?= (int)$msg['id_pesan'] ?>">
                             <?= nl2br(htmlspecialchars($msg['isi'])) ?>
                             <div class="meta">
                                 <?= date('d M H:i', strtotime($msg['created_at'])) ?>
-                                <?php if ($msg['pengirim'] === 'admin'): ?>
-                                    <?= $msg['dibaca'] ? '✓✓' : '✓' ?>
-                                <?php endif; ?>
+                                <?= $msg['dibaca'] ? ' ✓✓' : ' ✓' ?>
                             </div>
                         </div>
                     <?php endwhile; ?>
@@ -130,6 +133,7 @@ $lastId = 0;
         const chatForm = document.getElementById('chatForm');
         const chatInput = document.getElementById('chatInput');
         const btnNotification = document.getElementById('btnNotification');
+        const notifStatus = document.getElementById('notifStatus');
         const idPesanan = <?= $idPesanan ?>;
         let lastMessageId = <?= $lastId ?>;
 
@@ -155,14 +159,54 @@ $lastId = 0;
             }
         }
 
+        function updateNotifUI() {
+            if (!('Notification' in window)) {
+                notifStatus.textContent = '❌ Tidak didukung';
+                notifStatus.style.background = '#fdecea';
+                notifStatus.style.color = '#a33';
+                btnNotification.style.display = 'none';
+                return;
+            }
+            switch (Notification.permission) {
+                case 'granted':
+                    notifStatus.textContent = '✅ Aktif';
+                    notifStatus.style.background = '#eaf7ee';
+                    notifStatus.style.color = '#1f7a4d';
+                    btnNotification.textContent = '🔔 Uji Notif';
+                    btnNotification.style.background = 'rgba(255,255,255,0.3)';
+                    break;
+                case 'denied':
+                    notifStatus.textContent = '🚫 Diblokir';
+                    notifStatus.style.background = '#fdecea';
+                    notifStatus.style.color = '#a33';
+                    btnNotification.textContent = '🔔 Buka Setelan Browser';
+                    break;
+                default:
+                    notifStatus.textContent = '⏳ Menunggu izin';
+                    notifStatus.style.background = '#fff8e1';
+                    notifStatus.style.color = '#7a5c00';
+                    btnNotification.textContent = '🔔 Aktifkan Notif';
+                    break;
+            }
+        }
+
         btnNotification.addEventListener('click', function() {
             playNotificationSound();
-            if ('Notification' in window) {
+            if (!('Notification' in window)) {
+                alert('Browser tidak mendukung notifikasi desktop.');
+                return;
+            }
+            if (Notification.permission === 'granted') {
+                new Notification('E-Grocery Admin', { body: 'Notifikasi chat admin aktif!' });
+            } else if (Notification.permission !== 'denied') {
                 Notification.requestPermission().then(permission => {
+                    updateNotifUI();
                     if (permission === 'granted') {
                         new Notification('E-Grocery Admin', { body: 'Notifikasi chat admin aktif!' });
                     }
                 });
+            } else {
+                alert('Notifikasi diblokir. Silakan izinkan di pengaturan browser (ikon gembok di address bar).');
             }
         });
 
@@ -171,7 +215,8 @@ $lastId = 0;
             if ('Notification' in window && Notification.permission === 'granted') {
                 new Notification('Pesan Baru dari Pelanggan', {
                     body: msg.isi,
-                    icon: 'https://cdn-icons-png.flaticon.com/512/732/732200.png'
+                    icon: 'https://cdn-icons-png.flaticon.com/512/732/732200.png',
+                    tag: 'chat-' + msg.id_pesan
                 });
             }
         }
@@ -182,14 +227,41 @@ $lastId = 0;
 
         function formatMessage(msg) {
             const div = document.createElement('div');
-            div.className = 'message ' + (msg.pengirim === 'admin' ? 'sent' : 'received');
+            const isOwn = msg.pengirim === 'admin';
+            div.className = 'message ' + (isOwn ? 'sent' : 'received');
+            div.dataset.msgId = msg.id_pesan;
             const dateStr = msg.created_at ? new Date(msg.created_at).toLocaleString('id-ID', {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : 'Baru saja';
             div.innerHTML = msg.isi.replace(/\n/g, '<br>') +
-                '<div class="meta">' + dateStr +
-                (msg.pengirim === 'admin' ? (msg.dibaca ? ' ✓✓' : ' ✓') : '') +
-                '</div>';
+                '<div class="meta">' + dateStr + getCheckmark(msg.pengirim, msg.dibaca, isOwn) + '</div>';
+            
+            // Store reference for real-time updates
+            messageElements.set(msg.id_pesan, div);
             return div;
         }
+
+        function getCheckmark(pengirim, dibaca, isOwnMessage) {
+            // For own messages (sent by admin): ✓ = sent, ✓✓ = read by customer
+            // For received messages (from customer): ✓ = delivered, ✓✓ = read by admin
+            if (dibaca) return ' ✓✓';
+            return ' ✓';
+        }
+
+        function updateCheckmarks(msgId, dibaca) {
+            const el = messageElements.get(msgId);
+            if (!el) return;
+            const meta = el.querySelector('.meta');
+            if (!meta) return;
+            
+            const isOwn = el.classList.contains('sent');
+            const checkmark = dibaca ? ' ✓✓' : ' ✓';
+            
+            // Replace the checkmark in meta
+            const dateStr = meta.textContent.replace(/ ✓✓| ✓/, '');
+            meta.textContent = dateStr + checkmark;
+        }
+
+        // Store message elements by ID for real-time checkmark updates
+        const messageElements = new Map();
 
         function loadMessages() {
             fetch('../ajax_chat.php?id=' + idPesanan + '&last=' + lastMessageId)
@@ -225,6 +297,21 @@ $lastId = 0;
                 .catch(err => console.error(err));
         }
 
+        // Poll for read receipt updates (checkmarks) - separate from new messages
+        async function pollReadReceipts() {
+            try {
+                const response = await fetch('../ajax_chat.php?id=' + idPesanan + '&read_receipts=1');
+                const data = await response.json();
+                if (data.read_receipts) {
+                    data.read_receipts.forEach(receipt => {
+                        updateCheckmarks(receipt.id_pesan, receipt.dibaca);
+                    });
+                }
+            } catch (e) {
+                console.log('Read receipt poll error:', e);
+            }
+        }
+
         chatForm.addEventListener('submit', function(e) {
             e.preventDefault();
             const isi = chatInput.value.trim();
@@ -246,8 +333,34 @@ $lastId = 0;
             .catch(err => console.error(err));
         });
 
+        // Initialize notification UI on load
+        updateNotifUI();
+        
+        // Auto-request permission if default
+        if ('Notification' in window && Notification.permission === 'default') {
+            Notification.requestPermission().then(updateNotifUI);
+        }
+
+        // Initialize messageElements map with PHP-rendered messages
+        document.querySelectorAll('#chatMessages .message[data-msg-id]').forEach(el => {
+            const msgId = parseInt(el.dataset.msgId);
+            if (msgId) messageElements.set(msgId, el);
+        });
+
         scrollToBottom();
         setInterval(loadMessages, 1000);
+        // Cek read receipt (centang baca) setiap 2 detik
+        setInterval(pollReadReceipts, 2000);
     </script>
+<?php
+$notifData = $GLOBALS['unreadData'] ?? ['chat'=>0,'orders'=>0,'is_admin'=>false,'is_customer'=>false,'user_id'=>0];
+?>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        if (window.EGroceryNotifications) {
+            window.EGroceryNotifications.init(<?= json_encode($notifData) ?>);
+        }
+    });
+</script>
 </body>
 </html>

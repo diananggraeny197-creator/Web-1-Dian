@@ -1,5 +1,6 @@
 <?php
 require_once 'config/koneksi.php';
+require_once 'includes/notifications.php';
 
 $idPelanggan = isset($_SESSION['id_pelanggan']) ? (int)$_SESSION['id_pelanggan'] : 0;
 
@@ -60,6 +61,7 @@ if ($idPelanggan > 0) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pesanan Saya - E-Grocery</title>
     <link rel="stylesheet" href="css/style.css">
+    <script src="js/notifications.js"></script>
 </head>
 <body>
     <header class="navbar">
@@ -70,7 +72,7 @@ if ($idPelanggan > 0) {
                 <a href="produk.php">Produk</a>
                 <a href="keranjang.php">Keranjang</a>
                 <?php if (isset($_SESSION['id_pelanggan'])): ?>
-                    <a href="pesanan.php">Pesanan</a>
+                    <a href="pesanan.php">Pesanan <span class="badge" data-notif-badge="orders" style="margin-left:4px; display:none;"></span></a>
                     <a href="profil.php">Profil</a>
                     <a href="logout.php" class="btn btn-outline btn-sm">Keluar</a>
                 <?php else: ?>
@@ -112,7 +114,7 @@ if ($idPelanggan > 0) {
                             Total: <strong><?= rupiah($o['total']) ?></strong><br>
                             Pembayaran: <?= htmlspecialchars($o['metode_pembayaran']) ?>
                         </div>
-                        <div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
                             <a href="detail_pesanan.php?id=<?= (int)$o['id_pesanan'] ?>" class="btn btn-outline btn-sm">Lihat Detail</a>
                             <?php if ($o['status_pesanan'] === 'Menunggu'): ?>
                                 <form method="post" onsubmit="return confirm('Yakin ingin membatalkan pesanan ini?');" style="display:inline">
@@ -130,5 +132,15 @@ if ($idPelanggan > 0) {
     <footer class="footer">
         <div class="container">© <?= date('Y') ?> E-Grocery - Toko Sembako Online</div>
     </footer>
+<?php
+$notifData = $GLOBALS['unreadData'] ?? ['chat'=>0,'orders'=>0,'is_admin'=>false,'is_customer'=>false,'user_id'=>0];
+?>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        if (window.EGroceryNotifications) {
+            window.EGroceryNotifications.init(<?= json_encode($notifData) ?>);
+        }
+    });
+</script>
 </body>
 </html>

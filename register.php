@@ -1,5 +1,6 @@
 <?php
 require_once 'config/koneksi.php';
+require_once 'includes/notifications.php';
 
 if (isset($_SESSION['id_pelanggan'])) {
     header('Location: index.php');
@@ -57,6 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Daftar - E-Grocery</title>
     <link rel="stylesheet" href="css/style.css">
+    <script src="js/notifications.js"></script>
 </head>
 <body>
     <header class="navbar">
@@ -118,5 +120,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <footer class="footer">
         <div class="container">© <?= date('Y') ?> E-Grocery - Toko Sembako Online</div>
     </footer>
+<?php
+$notifData = $GLOBALS['unreadData'] ?? ['chat'=>0,'orders'=>0,'is_admin'=>false,'is_customer'=>false,'user_id'=>0];
+?>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        if (window.EGroceryNotifications) {
+            window.EGroceryNotifications.init(<?= json_encode($notifData) ?>);
+        }
+    });
+</script>
 </body>
 </html>

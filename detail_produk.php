@@ -1,5 +1,6 @@
 <?php
 require_once 'config/koneksi.php';
+require_once 'includes/notifications.php';
 
 $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 
@@ -37,6 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($produk['nama_produk']) ?> - E-Grocery</title>
     <link rel="stylesheet" href="css/style.css">
+    <script src="js/notifications.js"></script>
 </head>
 <body>
     <header class="navbar">
@@ -47,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <a href="produk.php">Produk</a>
                 <a href="keranjang.php">Keranjang</a>
                 <?php if (isset($_SESSION['id_pelanggan'])): ?>
-                    <a href="pesanan.php">Pesanan</a>
+                    <a href="pesanan.php">Pesanan <span class="badge" data-notif-badge="orders" style="margin-left:4px; display:none;"></span></a>
                     <a href="profil.php">Profil</a>
                     <a href="logout.php" class="btn btn-outline btn-sm">Keluar</a>
                 <?php else: ?>
@@ -97,5 +99,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <footer class="footer">
         <div class="container">© <?= date('Y') ?> E-Grocery - Toko Sembako Online</div>
     </footer>
+<?php
+$notifData = $GLOBALS['unreadData'] ?? ['chat'=>0,'orders'=>0,'is_admin'=>false,'is_customer'=>false,'user_id'=>0];
+?>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        if (window.EGroceryNotifications) {
+            window.EGroceryNotifications.init(<?= json_encode($notifData) ?>);
+        }
+    });
+</script>
 </body>
 </html>

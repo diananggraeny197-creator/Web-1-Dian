@@ -1,6 +1,7 @@
 <?php
 require_once 'auth_check.php';
 require_once '../config/koneksi.php';
+require_once '../includes/notifications.php';
 
 $errors = [];
 
@@ -60,15 +61,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tambah Produk - E-Grocery Admin</title>
     <link rel="stylesheet" href="../css/style.css">
+    <script src="../js/notifications.js"></script>
 </head>
 <body>
     <header class="navbar navbar-admin">
         <div class="container nav-inner">
             <a href="index.php" class="logo">🛒 E-Grocery Admin</a>
             <nav>
-                <a href="index.php">Dashboard</a>
+                <a href="index.php">Dashboard <span class="badge" data-notif-badge="chat" style="margin-left:4px; display:none;"></span></a>
                 <a href="produk.php">Produk</a>
-                <a href="pesanan.php">Pesanan</a>
+                <a href="pesanan.php">Pesanan <span class="badge" data-notif-badge="orders" style="margin-left:4px; display:none;"></span></a>
                 <a href="logout.php" onclick="return confirm('Logout?');">Logout</a>
             </nav>
         </div>
@@ -110,5 +112,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <a href="produk.php" class="btn btn-outline">Batal</a>
         </form>
     </main>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            if (window.EGroceryNotifications) {
+                window.EGroceryNotifications.init(<?= json_encode($GLOBALS['unreadData'] ?? ['chat'=>0,'orders'=>0,'is_admin'=>false,'is_customer'=>false,'user_id'=>0]) ?>);
+            }
+        });
+    </script>
 </body>
 </html>

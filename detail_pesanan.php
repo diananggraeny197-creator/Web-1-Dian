@@ -1,5 +1,6 @@
 <?php
 require_once 'config/koneksi.php';
+require_once 'includes/notifications.php';
 
 $idPelanggan = isset($_SESSION['id_pelanggan']) ? (int)$_SESSION['id_pelanggan'] : 0;
 $idPesanan = isset($_GET['id']) ? (int)$_GET['id'] : 0;
@@ -51,6 +52,7 @@ $total = 0;
     </title>
 
     <link rel="stylesheet" href="css/style.css">
+    <script src="js/notifications.js"></script>
 </head>
 
 <body>
@@ -67,7 +69,7 @@ $total = 0;
             <a href="produk.php">Produk</a>
             <a href="keranjang.php">Keranjang</a>
             <?php if (isset($_SESSION['id_pelanggan'])): ?>
-                <a href="pesanan.php">Pesanan</a>
+                <a href="pesanan.php">Pesanan <span class="badge" data-notif-badge="orders" style="margin-left:4px; display:none;"></span></a>
                 <a href="profil.php">Profil</a>
                 <a href="logout.php" class="btn btn-outline btn-sm">Keluar</a>
             <?php else: ?>
@@ -137,12 +139,6 @@ $total = 0;
             </span>
 
         </p>
-
-        <?php if (in_array($pesanan['status_pesanan'], ['Menunggu', 'Diproses', 'Dikirim'])): ?>
-        <p style="margin-top:12px;">
-            <a href="chat.php?id=<?= $pesanan['id_pesanan'] ?>" class="btn btn-primary btn-sm">💬 Chat Admin</a>
-        </p>
-        <?php endif; ?>
 
     </div>
 
@@ -233,6 +229,13 @@ $total = 0;
 
     </table>
 
+    <?php if (in_array($pesanan['status_pesanan'], ['Menunggu', 'Diproses', 'Dikirim'])): ?>
+    <div style="display:flex; gap:10px; margin-top:20px; flex-wrap:wrap; justify-content:center;">
+        <a href="lacak.php?id=<?= (int)$pesanan['id_pesanan'] ?>" class="btn btn-primary">📍 Lacak Pesanan</a>
+        <a href="chat.php?id=<?= (int)$pesanan['id_pesanan'] ?>" class="btn btn-outline">💬 Chat Admin</a>
+    </div>
+    <?php endif; ?>
+
 </main>
 
 
@@ -243,7 +246,16 @@ $total = 0;
     </div>
 
 </footer>
-
+<?php
+$notifData = $GLOBALS['unreadData'] ?? ['chat'=>0,'orders'=>0,'is_admin'=>false,'is_customer'=>false,'user_id'=>0];
+?>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        if (window.EGroceryNotifications) {
+            window.EGroceryNotifications.init(<?= json_encode($notifData) ?>);
+        }
+    });
+</script>
 </body>
 
 </html>
