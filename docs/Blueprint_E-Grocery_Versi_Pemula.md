@@ -174,7 +174,7 @@ Semua halaman di folder `admin/` dilindungi session. Jika admin belum login, hal
 
 ### **7.2 Kelola Produk**
 
-- **Tambah produk**: nama, kategori, harga, stok, dan upload gambar. Gambar divalidasi (jpg/jpeg/png/webp, maks. 2 MB) dan disimpan dengan nama unik di `images/produk/`.
+- **Tambah produk**: nama, kategori, harga, stok, dan upload gambar. Gambar divalidasi (jpg/jpeg/png/webp, maks. 2 MB) dan disimpan dengan nama unik di `uploads/produk/`.
 - **Edit produk**: mengubah data produk dan stok.
 - **Hapus produk**: hanya via POST dengan konfirmasi (bukan link GET).
 
