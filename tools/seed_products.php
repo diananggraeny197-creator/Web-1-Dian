@@ -1,5 +1,6 @@
 <?php
-require_once __DIR__ . '/config/koneksi.php';
+require_once __DIR__ . '/../includes/cli_only.php';
+require_once __DIR__ . '/../config/koneksi.php';
 
 $produk = [
     ['Beras Super 5kg', 'Beras', 85000, 25, NULL],

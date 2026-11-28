@@ -1,0 +1,11 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule (^|/)\. - [F,L]
+    RewriteRule ^(config|database|docs|tools|includes)(/|$) - [F,L]
+</IfModule>
+
+<FilesMatch "(?i)\.(sql|md|ini|log|env)$">
+    Require all denied
+</FilesMatch>

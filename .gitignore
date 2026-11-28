@@ -1,16 +1,37 @@
-# Uploads (bukti transfer pelanggan)
-uploads/bukti/*
-!uploads/bukti/.gitkeep
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+config/*.local.php
+config/*-local.php
 
-# Gambar produk yang di-upload lewat admin
+# User-uploaded files and payment proofs
 uploads/produk/*
 !uploads/produk/.gitkeep
+!uploads/produk/.htaccess
+uploads/bukti/*
+!uploads/bukti/.gitkeep
+!uploads/bukti/.htaccess
 
-# Log & file sementara
+# Logs, temporary files, and local caches
 *.log
-Thumbs.db
-.DS_Store
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*.cache
+php_errors.log
 
-# PHP / MySQL
-*.sql.tmp
-php.ini
+# Operating systems and editors
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Optional dependency/build output
+/vendor/
+/node_modules/
+/coverage/

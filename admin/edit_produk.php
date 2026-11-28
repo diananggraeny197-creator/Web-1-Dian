@@ -2,6 +2,7 @@
 require_once 'auth_check.php';
 require_once '../config/koneksi.php';
 require_once '../includes/notifications.php';
+require_once '../includes/upload_validation.php';
 
 $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 
@@ -17,6 +18,7 @@ if (!$produk) {
 $errors = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_valid_csrf_token();
     $nama  = trim($_POST['nama_produk'] ?? '');
     $kategori = $_POST['kategori'] ?? '';
     $harga = (int)($_POST['harga'] ?? 0);
@@ -30,32 +32,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!in_array($kategori, $daftarKategori, true)) $errors[] = 'Kategori tidak valid.';
 
     $namaGambar = $produk['gambar'];
+    $gambarBaruDipindah = false;
     if (!empty($_FILES['gambar']['name'])) {
-        $file = $_FILES['gambar'];
-        $ekstensi = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-        $tipeDiizinkan = ['jpg', 'jpeg', 'png', 'webp'];
-        if (!in_array($ekstensi, $tipeDiizinkan, true)) {
-            $errors[] = 'Tipe gambar harus jpg/jpeg/png/webp.';
-        } elseif ($file['size'] > 2 * 1024 * 1024) {
-            $errors[] = 'Ukuran gambar maksimal 2 MB.';
-        } elseif ($file['error'] !== UPLOAD_ERR_OK) {
-            $errors[] = 'Upload gambar gagal.';
-        } else {
-            $namaGambar = time() . '_' . rand(1000, 9999) . '.' . $ekstensi;
+        try {
+            $extension = validate_uploaded_image(
+                $_FILES['gambar'],
+                ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'],
+                2 * 1024 * 1024
+            );
+            $newImageName = bin2hex(random_bytes(16)) . '.' . $extension;
             $uploadDir = '../uploads/produk/';
-            if (!is_dir($uploadDir)) {
-                mkdir($uploadDir, 0755, true);
+            if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+                throw new RuntimeException('Gagal menyiapkan direktori gambar.');
             }
-            move_uploaded_file($file['tmp_name'], $uploadDir . $namaGambar);
+            if (!move_uploaded_file($_FILES['gambar']['tmp_name'], $uploadDir . $newImageName)) {
+                throw new RuntimeException('Gagal menyimpan gambar.');
+            }
+            $namaGambar = $newImageName;
+            $gambarBaruDipindah = true;
+        } catch (RuntimeException $e) {
+            $errors[] = $e->getMessage();
         }
     }
 
     if (empty($errors)) {
-        $stmt = $conn->prepare('UPDATE produk SET nama_produk = ?, kategori = ?, harga = ?, stok = ?, gambar = ? WHERE id_produk = ?');
-        $stmt->bind_param('ssiisi', $nama, $kategori, $harga, $stok, $namaGambar, $id);
-        $stmt->execute();
-        header('Location: produk.php?info=Produk diperbarui.');
-        exit;
+        try {
+            $stmt = $conn->prepare('UPDATE produk SET nama_produk = ?, kategori = ?, harga = ?, stok = ?, gambar = ? WHERE id_produk = ?');
+            $stmt->bind_param('ssiisi', $nama, $kategori, $harga, $stok, $namaGambar, $id);
+            $stmt->execute();
+            if ($gambarBaruDipindah && $produk['gambar'] && is_file('../uploads/produk/' . $produk['gambar'])) {
+                unlink('../uploads/produk/' . $produk['gambar']);
+            }
+            header('Location: produk.php?info=Produk diperbarui.');
+            exit;
+        } catch (mysqli_sql_exception $e) {
+            error_log('Admin product update failed for #' . $id . ': ' . $e->getMessage());
+            if ($gambarBaruDipindah && is_file('../uploads/produk/' . $namaGambar)) {
+                unlink('../uploads/produk/' . $namaGambar);
+            }
+            $errors[] = 'Gagal memperbarui produk.';
+        }
     }
 }
 ?>
@@ -89,6 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php endforeach; ?>
 
         <form method="post" enctype="multipart/form-data">
+            <?= csrf_field() ?>
             <div class="form-group">
                 <label>Nama Produk</label>
                 <input type="text" name="nama_produk" value="<?= htmlspecialchars($_POST['nama_produk'] ?? $produk['nama_produk']) ?>" required>

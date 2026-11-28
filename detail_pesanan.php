@@ -22,6 +22,11 @@ if (!$pesanan) {
     die('Pesanan tidak ditemukan.');
 }
 
+$stmtUnread = $conn->prepare("SELECT COUNT(*) AS total FROM pesan WHERE id_pesanan = ? AND pengirim = 'admin' AND dibaca = 0");
+$stmtUnread->bind_param('i', $idPesanan);
+$stmtUnread->execute();
+$pesanAdminBelumDibaca = (int)$stmtUnread->get_result()->fetch_assoc()['total'];
+
 /*
  * Ambil detail pesanan
  */
@@ -71,11 +76,11 @@ $total = 0;
             <?php if (isset($_SESSION['id_pelanggan'])): ?>
                 <a href="pesanan.php">Pesanan <span class="badge" data-notif-badge="orders" style="margin-left:4px; display:none;"></span></a>
                 <a href="profil.php">Profil</a>
-                <a href="logout.php" class="btn btn-outline btn-sm">Keluar</a>
+                <a href="logout.php" class="btn btn-sm btn-logout">Keluar</a>
             <?php else: ?>
                 <a href="pesanan.php">Pesanan</a>
-                <a href="login.php" class="btn btn-outline btn-sm">Masuk</a>
-                <a href="register.php" class="btn btn-primary btn-sm">Daftar</a>
+                <a href="login.php" class="btn btn-sm btn-nav-login">Masuk</a>
+                <a href="register.php" class="btn btn-sm btn-nav-register">Daftar</a>
             <?php endif; ?>
         </nav>
 
@@ -143,6 +148,7 @@ $total = 0;
     </div>
 
 
+    <div class="table-responsive">
     <table class="table">
 
         <thead>
@@ -228,11 +234,17 @@ $total = 0;
         </tfoot>
 
     </table>
+    </div>
 
     <?php if (in_array($pesanan['status_pesanan'], ['Menunggu', 'Diproses', 'Dikirim'])): ?>
     <div style="display:flex; gap:10px; margin-top:20px; flex-wrap:wrap; justify-content:center;">
         <a href="lacak.php?id=<?= (int)$pesanan['id_pesanan'] ?>" class="btn btn-primary">📍 Lacak Pesanan</a>
-        <a href="chat.php?id=<?= (int)$pesanan['id_pesanan'] ?>" class="btn btn-outline">💬 Chat Admin</a>
+        <a href="chat.php?id=<?= (int)$pesanan['id_pesanan'] ?>" class="btn btn-outline">
+            💬 Chat Admin
+            <span data-room-unread-badge="<?= (int)$pesanan['id_pesanan'] ?>" class="badge" style="margin-left:6px; background:#d33; color:#fff; display:<?= $pesanAdminBelumDibaca > 0 ? 'inline-flex' : 'none' ?>;">
+                <?= $pesanAdminBelumDibaca ?> baru
+            </span>
+        </a>
     </div>
     <?php endif; ?>
 

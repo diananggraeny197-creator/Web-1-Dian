@@ -174,11 +174,11 @@ $stmtK = $conn->query('SELECT DISTINCT kategori FROM produk ORDER BY kategori');
                 <?php if (isset($_SESSION['id_pelanggan'])): ?>
                     <a href="pesanan.php">Pesanan <span class="badge" data-notif-badge="orders" style="margin-left:4px; display:none;"></span></a>
                     <a href="profil.php">Profil</a>
-                    <a href="logout.php" class="btn btn-outline btn-sm">Keluar</a>
+                    <a href="logout.php" class="btn btn-sm btn-logout">Keluar</a>
                 <?php else: ?>
                     <a href="pesanan.php">Pesanan</a>
-                    <a href="login.php" class="btn btn-outline btn-sm">Masuk</a>
-                    <a href="register.php" class="btn btn-primary btn-sm">Daftar</a>
+                    <a href="login.php" class="btn btn-sm btn-nav-login">Masuk</a>
+                    <a href="register.php" class="btn btn-sm btn-nav-register">Daftar</a>
                 <?php endif; ?>
             </nav>
         </div>
@@ -260,6 +260,7 @@ $stmtK = $conn->query('SELECT DISTINCT kategori FROM produk ORDER BY kategori');
         const modalDetailLink = document.getElementById('modalDetailLink');
         const modalTambahKeranjang = document.getElementById('modalTambahKeranjang');
         let currentProduk = null;
+        const csrfToken = <?= json_encode(csrf_token()) ?>;
 
         function rupiah(angka) {
             return 'Rp ' + Number(angka).toLocaleString('id-ID');
@@ -274,9 +275,15 @@ $stmtK = $conn->query('SELECT DISTINCT kategori FROM produk ORDER BY kategori');
             modalDeskripsi.textContent = produk.deskripsi || 'Tidak ada deskripsi.';
 
             if (produk.gambar && produk.gambar.trim() !== '') {
-                modalGambar.innerHTML = '<img src="uploads/produk/' + encodeURIComponent(produk.gambar) + '" alt="' + produk.nama_produk + '">';
+                const image = document.createElement('img');
+                image.src = 'uploads/produk/' + encodeURIComponent(produk.gambar);
+                image.alt = produk.nama_produk;
+                modalGambar.replaceChildren(image);
             } else {
-                modalGambar.innerHTML = '<span class="placeholder">📦</span>';
+                const placeholder = document.createElement('span');
+                placeholder.className = 'placeholder';
+                placeholder.textContent = '📦';
+                modalGambar.replaceChildren(placeholder);
             }
 
             modalDetailLink.href = 'detail_produk.php?id=' + produk.id_produk;
@@ -301,6 +308,11 @@ $stmtK = $conn->query('SELECT DISTINCT kategori FROM produk ORDER BY kategori');
                 input.name = 'jumlah';
                 input.value = jml;
                 form.appendChild(input);
+                const csrfInput = document.createElement('input');
+                csrfInput.type = 'hidden';
+                csrfInput.name = 'csrf_token';
+                csrfInput.value = csrfToken;
+                form.appendChild(csrfInput);
                 document.body.appendChild(form);
                 form.submit();
             };

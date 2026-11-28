@@ -26,6 +26,7 @@ if (!$pesanan) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['isi'])) {
+    require_valid_csrf_token();
     $isi = trim($_POST['isi']);
     if ($isi !== '') {
         $stmt = $conn->prepare('INSERT INTO pesan (id_pesanan, pengirim, isi) VALUES (?, "pelanggan", ?)');
@@ -71,6 +72,9 @@ $lastId = 0;
         .message.received { align-self: flex-start; background: #f0f4f1; color: #222; border-bottom-left-radius: 2px; }
         .message .meta { font-size: .7rem; opacity: .7; margin-top: 4px; text-align: right; }
         .message.received .meta { text-align: left; }
+        .message .msg-status { margin-left: 4px; font-weight: 700; font-size: .75rem; }
+        .message .msg-status.sent { color: rgba(255,255,255,.75); }
+        .message .msg-status.read { color: #4fc3f7; }
         .chat-form { padding: 12px 16px; border-top: 1px solid #eef0ee; display: flex; gap: 8px; }
         .chat-form input { flex: 1; padding: 10px 14px; border: 1px solid #ccc; border-radius: 20px; font-size: .95rem; }
         .chat-form button { padding: 10px 18px; border-radius: 20px; }
@@ -89,7 +93,7 @@ $lastId = 0;
                 <a href="keranjang.php">Keranjang</a>
                 <a href="pesanan.php">Pesanan</a>
                 <a href="profil.php">Profil</a>
-                <a href="logout.php" class="btn btn-outline btn-sm">Keluar</a>
+                <a href="logout.php" class="btn btn-sm btn-logout">Keluar</a>
             </nav>
         </div>
     </header>
@@ -111,23 +115,30 @@ $lastId = 0;
                     <button type="button" id="btnNotification" class="btn btn-outline btn-sm" style="color: #fff; border-color: #fff; font-size: 0.8rem;">🔔 Aktifkan Notif</button>
                 </div>
             </div>
-            <div class="chat-messages" id="chatMessages">
+            <div class="chat-messages chat-box-container" id="chatMessages">
                 <?php if ($pesanList->num_rows === 0): ?>
                     <div class="empty-chat">Belum ada percakapan. Mulai kirim pesan di bawah.</div>
                 <?php else: ?>
                     <?php while ($msg = $pesanList->fetch_assoc()): ?>
-                        <?php $lastId = max($lastId, (int)$msg['id_pesan']); ?>
-                        <div class="message <?= $msg['pengirim'] === 'pelanggan' ? 'sent' : 'received' ?>" data-msg-id="<?= (int)$msg['id_pesan'] ?>">
+                        <?php
+                            $lastId = max($lastId, (int)$msg['id_pesan']);
+                            $isOwn = $msg['pengirim'] === 'pelanggan';
+                            $isRead = (int)$msg['dibaca'] === 1;
+                        ?>
+                        <div class="message <?= $isOwn ? 'sent' : 'received' ?>" data-msg-id="<?= (int)$msg['id_pesan'] ?>" data-pengirim="<?= $msg['pengirim'] ?>" data-dibaca="<?= $isRead ? 1 : 0 ?>">
                             <?= nl2br(htmlspecialchars($msg['isi'])) ?>
                             <div class="meta">
-                                <?= date('d M H:i', strtotime($msg['created_at'])) ?>
-                                <?= $msg['dibaca'] ? ' ✓✓' : ' ✓' ?>
+                                <span class="msg-time"><?= date('d M H:i', strtotime($msg['created_at'])) ?></span>
+                                <?php if ($isOwn): ?>
+                                    <span class="msg-status <?= $isRead ? 'read' : 'sent' ?>" title="<?= $isRead ? 'Dibaca' : 'Terkirim' ?>"><?= $isRead ? '✓✓' : '✓' ?></span>
+                                <?php endif; ?>
                             </div>
                         </div>
                     <?php endwhile; ?>
                 <?php endif; ?>
             </div>
             <form method="post" class="chat-form" id="chatForm">
+                <?= csrf_field() ?>
                 <input type="text" name="isi" id="chatInput" placeholder="Ketik pesan..." required autocomplete="off">
                 <button type="submit" class="btn btn-primary">Kirim</button>
             </form>
@@ -141,7 +152,16 @@ $lastId = 0;
         const btnNotification = document.getElementById('btnNotification');
         const notifStatus = document.getElementById('notifStatus');
         const idPesanan = <?= $idPesanan ?>;
+        const csrfToken = <?= json_encode(csrf_token()) ?>;
         let lastMessageId = <?= $lastId ?>;
+        let isLoadingMessages = false;
+        let pendingReload = false;
+
+        // Tandai room chat ini sebagai aktif agar notifikasi global untuk room
+        // ini di-mute (notifikasi chat ditangani oleh halaman chat itu sendiri).
+        if (window.EGroceryNotifications) {
+            window.EGroceryNotifications.setActiveChat(idPesanan);
+        }
 
         function playNotificationSound() {
             try {
@@ -196,7 +216,11 @@ $lastId = 0;
         }
 
         btnNotification.addEventListener('click', function() {
-            playNotificationSound();
+            if (window.EGroceryNotifications && typeof window.EGroceryNotifications.playSound === 'function') {
+                window.EGroceryNotifications.playSound();
+            } else {
+                playNotificationSound();
+            }
             if (!('Notification' in window)) {
                 alert('Browser tidak mendukung notifikasi desktop.');
                 return;
@@ -216,7 +240,11 @@ $lastId = 0;
         });
 
         function triggerNotification(msg) {
-            playNotificationSound();
+            if (window.EGroceryNotifications && typeof window.EGroceryNotifications.playSound === 'function') {
+                window.EGroceryNotifications.playSound();
+            } else {
+                playNotificationSound();
+            }
             if ('Notification' in window && Notification.permission === 'granted') {
                 new Notification('Pesan Baru dari Admin', {
                     body: msg.isi,
@@ -226,99 +254,146 @@ $lastId = 0;
             }
         }
 
-        function scrollToBottom() {
-            chatMessages.scrollTop = chatMessages.scrollHeight;
+        function scrollChatToBottom() {
+            const chatContainer = document.querySelector('.chat-box-container');
+            if (!chatContainer) return;
+
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+            // Ulangi setelah layout/paint agar pesan terbaru benar-benar terlihat.
+            requestAnimationFrame(function() {
+                chatContainer.scrollTop = chatContainer.scrollHeight;
+            });
         }
 
         // Store message elements by ID for real-time checkmark updates
         const messageElements = new Map();
 
-        function getCheckmark(pengirim, dibaca, isOwnMessage) {
-            // For own messages (sent by customer): ✓ = sent, ✓✓ = read by admin
-            // For received messages (from admin): ✓ = delivered, ✓✓ = read by customer
-            if (dibaca) return ' ✓✓';
-            return ' ✓';
+        function renderStatus(isOwn, isRead) {
+            if (!isOwn) return '';
+            return '<span class="msg-status ' + (isRead ? 'read' : 'sent') + '" title="' +
+                (isRead ? 'Dibaca' : 'Terkirim') + '">' + (isRead ? '✓✓' : '✓') + '</span>';
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = (text === null || text === undefined) ? '' : String(text);
+            return div.innerHTML;
         }
 
         function formatMessage(msg) {
             const div = document.createElement('div');
+            const msgId = parseInt(msg.id_pesan, 10);
             const isOwn = msg.pengirim === 'pelanggan';
+            const isRead = Number(msg.dibaca) === 1;
             div.className = 'message ' + (isOwn ? 'sent' : 'received');
-            div.dataset.msgId = msg.id_pesan;
+            div.dataset.msgId = msgId;
+            div.dataset.pengirim = msg.pengirim;
+            div.dataset.dibaca = isRead ? '1' : '0';
             const dateStr = msg.created_at ? new Date(msg.created_at).toLocaleString('id-ID', {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : 'Baru saja';
-            div.innerHTML = msg.isi.replace(/\n/g, '<br>') +
-                '<div class="meta">' + dateStr + getCheckmark(msg.pengirim, msg.dibaca, isOwn) + '</div>';
+            div.innerHTML = escapeHtml(msg.isi).replace(/\n/g, '<br>') +
+                '<div class="meta"><span class="msg-time">' + dateStr + '</span>' + renderStatus(isOwn, isRead) + '</div>';
             
             // Store reference for real-time updates
-            messageElements.set(msg.id_pesan, div);
+            messageElements.set(msgId, div);
             return div;
         }
 
         function updateCheckmarks(msgId, dibaca) {
             const el = messageElements.get(msgId);
             if (!el) return;
-            const meta = el.querySelector('.meta');
-            if (!meta) return;
-            
-            // Find the message data to determine sender
-            const msgText = el.textContent;
-            // We need to know the sender - check by class
-            const isOwn = el.classList.contains('sent');
-            const checkmark = dibaca ? ' ✓✓' : ' ✓';
-            
-            // Replace the checkmark in meta
-            const dateStr = meta.textContent.replace(/ ✓✓| ✓/, '');
-            meta.textContent = dateStr + checkmark;
+            const status = el.querySelector('.msg-status');
+            if (!status) return;
+
+            const isRead = Number(dibaca) === 1;
+            status.textContent = isRead ? '✓✓' : '✓';
+            status.classList.toggle('read', isRead);
+            status.classList.toggle('sent', !isRead);
+            status.title = isRead ? 'Dibaca' : 'Terkirim';
+            el.dataset.dibaca = isRead ? '1' : '0';
+        }
+
+        function markRoomAsRead() {
+            fetch('ajax_chat.php?id=' + idPesanan, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({ mark_read: '1', csrf_token: csrfToken }),
+                credentials: 'same-origin',
+                cache: 'no-store'
+            })
+            .then(r => r.json())
+            .then(() => loadMessages())
+            .catch(err => console.error('Mark read error:', err));
+        }
+
+        function applyReadReceipts(receipts) {
+            if (!receipts) return;
+            receipts.forEach(receipt => {
+                updateCheckmarks(parseInt(receipt.id_pesan, 10), receipt.dibaca);
+            });
         }
 
         function loadMessages() {
-            fetch('ajax_chat.php?id=' + idPesanan + '&last=' + lastMessageId)
-                .then(r => r.json())
-                .then(data => {
-                    if (data.messages && data.messages.length > 0) {
-                        const wasAtBottom = chatMessages.scrollTop + chatMessages.clientHeight >= chatMessages.scrollHeight - 50;
+            if (isLoadingMessages) {
+                pendingReload = true;
+                return;
+            }
+            isLoadingMessages = true;
 
+            const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timeoutId = controller ? setTimeout(() => controller.abort(), 5000) : null;
+            fetch('ajax_chat.php?id=' + idPesanan + '&last=' + lastMessageId, {
+                credentials: 'same-origin',
+                cache: 'no-store',
+                ...(controller ? { signal: controller.signal } : {})
+            })
+                .then(response => {
+                    if (!response.ok) throw new Error('Chat request failed: HTTP ' + response.status);
+                    return response.json();
+                })
+                .then(data => {
+                    if (!Array.isArray(data.messages)) throw new Error('Invalid chat response');
+                    let hasNewMessage = false;
+
+                    if (data.messages && data.messages.length > 0) {
                         data.messages.forEach(msg => {
                             const msgId = parseInt(msg.id_pesan);
 
-                            // PERBAIKAN BUG: Abaikan jika ID pesan sudah ada / tidak lebih besar dari lastMessageId
+                            // Abaikan jika pesan sudah pernah dirender.
                             if (msgId <= lastMessageId) return;
 
                             chatMessages.appendChild(formatMessage(msg));
-                            
-                            // Perbarui lastMessageId
-                            if (msgId > lastMessageId) {
-                                lastMessageId = msgId;
-                            }
-                            
+                            hasNewMessage = true;
+                            lastMessageId = msgId;
+
                             // Jika pesan dari admin/sistem status, bunyikan & beri notif
                             if (msg.pengirim === 'admin') {
                                 triggerNotification(msg);
                             }
                         });
 
-                        if (wasAtBottom) scrollToBottom();
                         if (document.querySelector('.empty-chat')) {
                             document.querySelector('.empty-chat').remove();
                         }
                     }
-                })
-                .catch(err => console.error(err));
-        }
 
-        // Poll for read receipt updates (checkmarks) - separate from new messages
-        async function pollReadReceipts() {
-            try {
-                const response = await fetch('ajax_chat.php?id=' + idPesanan + '&read_receipts=1');
-                const data = await response.json();
-                if (data.read_receipts) {
-                    data.read_receipts.forEach(receipt => {
-                        updateCheckmarks(receipt.id_pesan, receipt.dibaca);
-                    });
-                }
-            } catch (e) {
-                console.log('Read receipt poll error:', e);
-            }
+                    // Setiap ada pesan baru: kunci scroll ke paling bawah.
+                    // Tidak pernah reset ke atas saat polling berjalan.
+                    if (hasNewMessage) {
+                        scrollChatToBottom();
+                    }
+
+                    // Perbarui centang baca pesan sendiri secara live.
+                    applyReadReceipts(data.read_receipts);
+                })
+                .catch(err => console.error(err))
+                .finally(() => {
+                    if (timeoutId !== null) clearTimeout(timeoutId);
+                    isLoadingMessages = false;
+                    if (pendingReload) {
+                        pendingReload = false;
+                        loadMessages();
+                    }
+                });
         }
 
         chatForm.addEventListener('submit', function(e) {
@@ -326,10 +401,11 @@ $lastId = 0;
             const isi = chatInput.value.trim();
             if (!isi) return;
 
-            const formData = new FormData();
-            formData.append('isi', isi);
+            const formData = new FormData(chatForm);
+            formData.set('isi', isi);
 
             chatInput.value = '';
+            scrollChatToBottom();
 
             fetch('chat.php?id=' + idPesanan, { 
                 method: 'POST', 
@@ -338,6 +414,7 @@ $lastId = 0;
             })
             .then(() => {
                 loadMessages();
+                scrollChatToBottom();
             })
             .catch(err => console.error(err));
         });
@@ -356,11 +433,12 @@ $lastId = 0;
             if (msgId) messageElements.set(msgId, el);
         });
 
-        scrollToBottom();
-        // Cek pesan baru setiap 1 detik
+        scrollChatToBottom();
+        window.addEventListener('load', scrollChatToBottom);
+        // Tandai room ini terbaca via AJAX saat halaman dibuka.
+        markRoomAsRead();
+        // Cek pesan baru + status centang baca setiap 1 detik.
         setInterval(loadMessages, 1000);
-        // Cek read receipt (centang baca) setiap 2 detik
-        setInterval(pollReadReceipts, 2000);
     </script>
 <?php
 $notifData = $GLOBALS['unreadData'] ?? ['chat'=>0,'orders'=>0,'is_admin'=>false,'is_customer'=>false,'user_id'=>0];

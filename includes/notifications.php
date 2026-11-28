@@ -1,5 +1,5 @@
 <?php
-// Global notification helper - include this in pages to get unread counts
+// Global notification helper for unread chat and active-order counts.
 require_once __DIR__ . '/../config/koneksi.php';
 
 $unreadData = [
@@ -31,8 +31,8 @@ if (isset($_SESSION['id_admin'])) {
     $stmt->bind_param('i', $idPelanggan);
     $stmt->execute();
     $unreadData['chat'] = (int)$stmt->get_result()->fetch_assoc()['total'];
-    
-    $stmt = $conn->prepare("SELECT COUNT(DISTINCT p.id_pesanan) AS total FROM pesan p JOIN pesanan o ON p.id_pesanan = o.id_pesanan WHERE p.pengirim = 'admin' AND p.dibaca = 0 AND o.id_pelanggan = ?");
+
+    $stmt = $conn->prepare("SELECT COUNT(*) AS total FROM pesanan WHERE id_pelanggan = ? AND status_pesanan IN ('Menunggu', 'Diproses', 'Dikirim')");
     $stmt->bind_param('i', $idPelanggan);
     $stmt->execute();
     $unreadData['orders'] = (int)$stmt->get_result()->fetch_assoc()['total'];

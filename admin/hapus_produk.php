@@ -7,6 +7,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+require_valid_csrf_token();
+
 $id = (int)($_POST['id_produk'] ?? 0);
 
 $stmt = $conn->prepare('SELECT gambar FROM produk WHERE id_produk = ?');

@@ -14,9 +14,13 @@ if (!$produk) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $jumlah = isset($_POST['jumlah']) ? max(1, (int)$_POST['jumlah']) : 1;
+    require_valid_csrf_token();
+    $jumlahInput = $_POST['jumlah'] ?? null;
+    $jumlah = is_string($jumlahInput) ? filter_var($jumlahInput, FILTER_VALIDATE_INT) : false;
 
-    if ($jumlah > $produk['stok']) {
+    if ($jumlah === false || $jumlah < 1) {
+        $error = 'Jumlah harus berupa bilangan bulat minimal 1.';
+    } elseif ($jumlah > $produk['stok']) {
         $error = 'Jumlah melebihi stok yang tersedia (' . $produk['stok'] . ').';
     } else {
         $_SESSION['keranjang'][$produk['id_produk']] = [
@@ -51,11 +55,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <?php if (isset($_SESSION['id_pelanggan'])): ?>
                     <a href="pesanan.php">Pesanan <span class="badge" data-notif-badge="orders" style="margin-left:4px; display:none;"></span></a>
                     <a href="profil.php">Profil</a>
-                    <a href="logout.php" class="btn btn-outline btn-sm">Keluar</a>
+                    <a href="logout.php" class="btn btn-sm btn-logout">Keluar</a>
                 <?php else: ?>
                     <a href="pesanan.php">Pesanan</a>
-                    <a href="login.php" class="btn btn-outline btn-sm">Masuk</a>
-                    <a href="register.php" class="btn btn-primary btn-sm">Daftar</a>
+                    <a href="login.php" class="btn btn-sm btn-nav-login">Masuk</a>
+                    <a href="register.php" class="btn btn-sm btn-nav-register">Daftar</a>
                 <?php endif; ?>
             </nav>
         </div>
@@ -85,6 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 <?php if ($produk['stok'] > 0): ?>
                     <form method="post" class="add-form">
+                        <?= csrf_field() ?>
                         <label for="jumlah">Jumlah</label>
                         <input type="number" id="jumlah" name="jumlah" value="1" min="1" max="<?= (int)$produk['stok'] ?>">
                         <button type="submit" class="btn btn-primary">Tambah ke Keranjang</button>

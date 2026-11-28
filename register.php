@@ -6,19 +6,24 @@ if (isset($_SESSION['id_pelanggan'])) {
     header('Location: index.php');
     exit;
 }
-
-$redirect = isset($_GET['redirect']) ? $_GET['redirect'] : 'index.php';
+$redirect = $_GET['redirect'] ?? 'index.php';
+if (!in_array($redirect, ['index.php', 'checkout.php'], true)) {
+    $redirect = 'index.php';
+}
 
 $errors = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_valid_csrf_token();
     $nama    = trim($_POST['nama'] ?? '');
     $email   = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
     $no_hp   = trim($_POST['no_hp'] ?? '');
     $alamat  = trim($_POST['alamat'] ?? '');
-    $lat     = isset($_POST['latitude']) && $_POST['latitude'] !== '' ? (float)$_POST['latitude'] : null;
-    $lng     = isset($_POST['longitude']) && $_POST['longitude'] !== '' ? (float)$_POST['longitude'] : null;
+    $rawLat  = trim($_POST['latitude'] ?? '');
+    $rawLng  = trim($_POST['longitude'] ?? '');
+    $lat     = $rawLat !== '' && is_numeric($rawLat) ? (float)$rawLat : null;
+    $lng     = $rawLng !== '' && is_numeric($rawLng) ? (float)$rawLng : null;
 
     if ($nama === '')     $errors[] = 'Nama wajib diisi.';
     if ($email === '')    $errors[] = 'Email wajib diisi.';
@@ -26,7 +31,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($password === '') $errors[] = 'Password wajib diisi.';
     elseif (strlen($password) < 6) $errors[] = 'Password minimal 6 karakter.';
     if ($no_hp === '')    $errors[] = 'Nomor HP wajib diisi.';
+    elseif (strlen($no_hp) > 20 || !preg_match('/^[0-9+().\s-]+$/', $no_hp) || !preg_match('/[0-9]/', $no_hp)) $errors[] = 'Nomor HP hanya boleh berisi angka, spasi, dan tanda + ( ) -.';
     if ($alamat === '')   $errors[] = 'Alamat wajib diisi.';
+    if (($rawLat !== '') !== ($rawLng !== '')) $errors[] = 'Latitude dan longitude harus diisi berpasangan.';
+    if ($rawLat !== '' && (!is_numeric($rawLat) || $lat < -90 || $lat > 90)) $errors[] = 'Latitude harus berupa angka antara -90 dan 90.';
+    if ($rawLng !== '' && (!is_numeric($rawLng) || $lng < -180 || $lng > 180)) $errors[] = 'Longitude harus berupa angka antara -180 dan 180.';
 
     if (empty($errors)) {
         $stmt = $conn->prepare('SELECT id_pelanggan FROM pelanggan WHERE email = ?');
@@ -42,7 +51,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $conn->prepare('INSERT INTO pelanggan (nama, email, password, no_hp, alamat, latitude, longitude) VALUES (?, ?, ?, ?, ?, ?, ?)');
         $stmt->bind_param('sssssdd', $nama, $email, $hash, $no_hp, $alamat, $lat, $lng);
         if ($stmt->execute()) {
+            session_regenerate_id(true);
             $_SESSION['id_pelanggan'] = $conn->insert_id;
+            $_SESSION['nama_pelanggan'] = $nama;
             header('Location: ' . $redirect . '?reg=1');
             exit;
         } else {
@@ -67,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <nav>
                 <a href="index.php">Beranda</a>
                 <a href="produk.php">Produk</a>
-                <a href="login.php">Masuk</a>
+                <a href="login.php" class="btn btn-sm btn-nav-login">Masuk</a>
             </nav>
         </div>
     </header>
@@ -82,6 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <?php endforeach; ?>
 
             <form method="post" novalidate>
+                <?= csrf_field() ?>
                 <input type="hidden" name="redirect" value="<?= htmlspecialchars($redirect) ?>">
                 <div class="form-group">
                     <label>Nama Lengkap</label>
@@ -97,19 +109,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
                 <div class="form-group">
                     <label>Nomor HP</label>
-                    <input type="text" name="no_hp" value="<?= htmlspecialchars($_POST['no_hp'] ?? '') ?>" required>
+                    <input type="tel" name="no_hp" inputmode="tel" maxlength="20" value="<?= htmlspecialchars($_POST['no_hp'] ?? '') ?>" required>
                 </div>
                 <div class="form-group">
                     <label>Alamat Lengkap</label>
                     <textarea name="alamat" rows="3" required><?= htmlspecialchars($_POST['alamat'] ?? '') ?></textarea>
                 </div>
                 <div class="form-group">
-                    <label>Lokasi (Opsional - untuk hitung ongkir otomatis)</label>
-                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                        <input type="text" name="latitude" placeholder="Latitude (contoh: -6.2088)" value="<?= htmlspecialchars($_POST['latitude'] ?? '') ?>">
-                        <input type="text" name="longitude" placeholder="Longitude (contoh: 106.8456)" value="<?= htmlspecialchars($_POST['longitude'] ?? '') ?>">
+                    <label>Lokasi Rumah (Opsional)</label>
+                    <div class="delivery-map-search">
+                        <label class="sr-only" for="register-map-search">Tempel tautan Google Maps atau koordinat</label>
+                        <input type="text" id="register-map-search" placeholder="Tempel link Google Maps atau koordinat (latitude, longitude)" autocomplete="off">
+                        <button type="button" id="register-map-open" class="btn btn-outline btn-sm">Cari / Buka Google Maps</button>
                     </div>
-                    <p class="hint">Ambil dari Google Maps: klik kanan pada lokasi &rarr; "Apa di sini?"</p>
+                    <div class="delivery-map-actions">
+                        <button type="button" id="register-btn-gps" class="btn btn-outline btn-sm delivery-map-location-button">📍 Gunakan Lokasi Saya</button>
+                    </div>
+                    <iframe id="register-map" class="delivery-map-canvas" title="Peta Google Maps lokasi rumah" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+                    <p id="register-map-status" class="delivery-map-status" role="status" aria-live="polite">Lokasi bersifat opsional. Peta dimuat setelah koordinat tersedia.</p>
+                    <p class="hint">Koordinat akan disimpan saat akun dibuat dan dapat diperbarui di Profil. Klik peta iframe tidak mengubah koordinat. Tautan pendek maps.app.goo.gl perlu dibuka lalu disalin sebagai koordinat atau URL Google Maps lengkap.</p>
+                    <input type="hidden" id="register-latitude" name="latitude" value="<?= htmlspecialchars($_POST['latitude'] ?? '') ?>">
+                    <input type="hidden" id="register-longitude" name="longitude" value="<?= htmlspecialchars($_POST['longitude'] ?? '') ?>">
                 </div>
                 <button type="submit" class="btn btn-primary btn-block">Daftar</button>
             </form>
@@ -120,6 +140,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <footer class="footer">
         <div class="container">© <?= date('Y') ?> E-Grocery - Toko Sembako Online</div>
     </footer>
+    <script src="js/google-map-embed.js"></script>
+    <script>
+        window.GoogleMapEmbed.initialize({
+            mapFrameId: 'register-map',
+            statusId: 'register-map-status',
+            latitudeInputId: 'register-latitude',
+            longitudeInputId: 'register-longitude',
+            gpsButtonId: 'register-btn-gps',
+            pasteInputId: 'register-map-search',
+            openButtonId: 'register-map-open'
+        });
+    </script>
 <?php
 $notifData = $GLOBALS['unreadData'] ?? ['chat'=>0,'orders'=>0,'is_admin'=>false,'is_customer'=>false,'user_id'=>0];
 ?>

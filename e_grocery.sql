@@ -1,6 +1,6 @@
 -- ============================================================
 -- E-Grocery Database Setup (Versi Pemula)
--- Jalankan di phpMyAdmin atau: mysql -u root < database/e-grocery.sql
+-- Jalankan di phpMyAdmin atau: mysql -u root < e_grocery.sql
 -- ============================================================
 
 CREATE DATABASE IF NOT EXISTS e_grocery CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
@@ -44,6 +44,8 @@ CREATE TABLE pesanan (
     total INT NOT NULL,
     ongkir INT NOT NULL DEFAULT 0,
     jarak_km DECIMAL(6, 2) DEFAULT NULL,
+    latitude_pengiriman DECIMAL(10, 8) DEFAULT NULL,
+    longitude_pengiriman DECIMAL(11, 8) DEFAULT NULL,
     metode_pembayaran ENUM('COD','Transfer') NOT NULL,
     bukti_transfer VARCHAR(255),
     status_pesanan ENUM('Menunggu','Diproses','Dikirim','Selesai','Dibatalkan') DEFAULT 'Menunggu',
@@ -72,10 +74,16 @@ CREATE TABLE pesan (
     FOREIGN KEY (id_pesanan) REFERENCES pesanan(id_pesanan) ON DELETE CASCADE
 );
 
+-- ---------- lokasi toko ----------
+CREATE TABLE konfigurasi_toko (
+    id_konfigurasi TINYINT PRIMARY KEY,
+    latitude DECIMAL(10, 8) NOT NULL,
+    longitude DECIMAL(11, 8) NOT NULL
+);
+
 -- ---------- data awal ----------
--- Akun admin default: username = admin, password = admin123
-INSERT INTO admin (username, password) VALUES
-('admin', '$2y$10$9Ltg2Q8/CxDWq3HEWVh3Ue8UQ.AkGdNvuXefNR6weVaUVATqMHrZu');
+INSERT INTO konfigurasi_toko (id_konfigurasi, latitude, longitude) VALUES
+(1, -6.90182705, 109.65935817);
 
 -- Produk contoh (tanpa gambar; admin bisa upload lewat CRUD)
 INSERT INTO produk (nama_produk, kategori, harga, stok, gambar) VALUES

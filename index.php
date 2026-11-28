@@ -21,6 +21,7 @@ $produkTerbaru = $stmt->get_result();
     <script src="js/notifications.js"></script>
     <style>
         .welcome-banner {
+            width: 100%;
             min-height: 60vh;
             display: flex;
             flex-direction: column;
@@ -29,7 +30,7 @@ $produkTerbaru = $stmt->get_result();
             text-align: center;
             background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
             padding: 3rem 1rem;
-            margin: 0 -1rem 2rem;
+            margin: 0 0 2rem;
             border-radius: 0 0 40px 40px;
         }
         .welcome-banner .logo {
@@ -110,11 +111,11 @@ $produkTerbaru = $stmt->get_result();
                 <?php if (isset($_SESSION['id_pelanggan'])): ?>
                     <a href="pesanan.php">Pesanan <span class="badge" data-notif-badge="orders" style="margin-left:4px; display:none;"></span></a>
                     <a href="profil.php">Profil</a>
-                    <a href="logout.php" class="btn btn-outline btn-sm">Keluar</a>
+                    <a href="logout.php" class="btn btn-sm btn-logout">Keluar</a>
                 <?php else: ?>
                     <a href="pesanan.php">Pesanan</a>
-                    <a href="login.php" class="btn btn-outline btn-sm">Masuk</a>
-                    <a href="register.php" class="btn btn-primary btn-sm">Daftar</a>
+                    <a href="login.php" class="btn btn-sm btn-nav-login">Masuk</a>
+                    <a href="register.php" class="btn btn-sm btn-nav-register">Daftar</a>
                 <?php endif; ?>
             </nav>
         </div>

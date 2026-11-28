@@ -2,10 +2,12 @@
 require_once 'auth_check.php';
 require_once '../config/koneksi.php';
 require_once '../includes/notifications.php';
+require_once '../includes/upload_validation.php';
 
 $errors = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_valid_csrf_token();
     $nama  = trim($_POST['nama_produk'] ?? '');
     $kategori = $_POST['kategori'] ?? '';
     $harga = (int)($_POST['harga'] ?? 0);
@@ -20,37 +22,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $namaGambar = null;
     if (!empty($_FILES['gambar']['name'])) {
-        $file = $_FILES['gambar'];
-        $ekstensi = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-        $tipeDiizinkan = ['jpg', 'jpeg', 'png', 'webp'];
-        if (!in_array($ekstensi, $tipeDiizinkan, true)) {
-            $errors[] = 'Tipe gambar harus jpg/jpeg/png/webp.';
-        } elseif ($file['size'] > 2 * 1024 * 1024) {
-            $errors[] = 'Ukuran gambar maksimal 2 MB.';
-        } elseif ($file['error'] !== UPLOAD_ERR_OK) {
-            $errors[] = 'Upload gambar gagal.';
-        } else {
-            $namaGambar = time() . '_' . rand(1000, 9999) . '.' . $ekstensi;
+        try {
+            $extension = validate_uploaded_image(
+                $_FILES['gambar'],
+                ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'],
+                2 * 1024 * 1024
+            );
+            $namaGambar = bin2hex(random_bytes(16)) . '.' . $extension;
+        } catch (RuntimeException $e) {
+            $errors[] = $e->getMessage();
         }
     }
 
     if (empty($errors)) {
         $uploadDir = '../uploads/produk/';
-        if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0755, true);
+        if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+            $errors[] = 'Gagal menyiapkan direktori gambar.';
         }
-        if ($namaGambar && !move_uploaded_file($_FILES['gambar']['tmp_name'], $uploadDir . $namaGambar)) {
+        if (empty($errors) && $namaGambar && !move_uploaded_file($_FILES['gambar']['tmp_name'], $uploadDir . $namaGambar)) {
             $errors[] = 'Gagal menyimpan gambar.';
             $namaGambar = null;
         }
     }
 
     if (empty($errors)) {
-        $stmt = $conn->prepare('INSERT INTO produk (nama_produk, kategori, harga, stok, gambar) VALUES (?, ?, ?, ?, ?)');
-        $stmt->bind_param('ssiis', $nama, $kategori, $harga, $stok, $namaGambar);
-        $stmt->execute();
-        header('Location: produk.php?info=Produk ditambahkan.');
-        exit;
+        try {
+            $stmt = $conn->prepare('INSERT INTO produk (nama_produk, kategori, harga, stok, gambar) VALUES (?, ?, ?, ?, ?)');
+            $stmt->bind_param('ssiis', $nama, $kategori, $harga, $stok, $namaGambar);
+            $stmt->execute();
+            header('Location: produk.php?info=Produk ditambahkan.');
+            exit;
+        } catch (mysqli_sql_exception $e) {
+            error_log('Admin product insert failed: ' . $e->getMessage());
+            if ($namaGambar && is_file('../uploads/produk/' . $namaGambar)) {
+                unlink('../uploads/produk/' . $namaGambar);
+            }
+            $errors[] = 'Gagal menyimpan produk.';
+        }
     }
 }
 ?>
@@ -84,6 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php endforeach; ?>
 
         <form method="post" enctype="multipart/form-data">
+            <?= csrf_field() ?>
             <div class="form-group">
                 <label>Nama Produk</label>
                 <input type="text" name="nama_produk" value="<?= htmlspecialchars($_POST['nama_produk'] ?? '') ?>" required>

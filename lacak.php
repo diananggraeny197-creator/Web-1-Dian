@@ -1,6 +1,7 @@
 <?php
 require_once 'config/koneksi.php';
 require_once 'includes/notifications.php';
+require_once 'includes/store_location.php';
 
 $id_pesanan = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 
@@ -8,18 +9,50 @@ if (!$id_pesanan) {
     die('ID pesanan tidak valid.');
 }
 
+if (!isset($_SESSION['id_pelanggan'])) {
+    header('Location: login.php');
+    exit;
+}
+
+$idPelanggan = (int)$_SESSION['id_pelanggan'];
+$lokasiToko = getStoreLocation($conn);
+
 $stmt = $conn->prepare('
-    SELECT p.*, pl.nama as nama_pelanggan, pl.no_hp, pl.alamat
+    SELECT p.*, pl.nama as nama_pelanggan, pl.no_hp, pl.alamat,
+           p.latitude_pengiriman as latitude_pelanggan,
+           p.longitude_pengiriman as longitude_pelanggan
     FROM pesanan p
     JOIN pelanggan pl ON p.id_pelanggan = pl.id_pelanggan
-    WHERE p.id_pesanan = ?
+    WHERE p.id_pesanan = ? AND p.id_pelanggan = ?
 ');
-$stmt->bind_param('i', $id_pesanan);
+$stmt->bind_param('ii', $id_pesanan, $idPelanggan);
 $stmt->execute();
 $pesanan = $stmt->get_result()->fetch_assoc();
 
 if (!$pesanan) {
     die('Pesanan tidak ditemukan.');
+}
+
+$lokasiPelangganLat = is_numeric($pesanan['latitude_pelanggan'] ?? null) ? (float)$pesanan['latitude_pelanggan'] : null;
+$lokasiPelangganLng = is_numeric($pesanan['longitude_pelanggan'] ?? null) ? (float)$pesanan['longitude_pelanggan'] : null;
+if (
+    $lokasiPelangganLat !== null && ($lokasiPelangganLat < -90 || $lokasiPelangganLat > 90) ||
+    $lokasiPelangganLng !== null && ($lokasiPelangganLng < -180 || $lokasiPelangganLng > 180)
+) {
+    $lokasiPelangganLat = null;
+    $lokasiPelangganLng = null;
+}
+$lokasiTokoLat = $lokasiToko['latitude'];
+$lokasiTokoLng = $lokasiToko['longitude'];
+$mapEmbedUrl = null;
+$mapDirectionsUrl = null;
+if ($lokasiPelangganLat !== null && $lokasiPelangganLng !== null) {
+    $lokasiToko = $lokasiTokoLat . ',' . $lokasiTokoLng;
+    $lokasiPelanggan = $lokasiPelangganLat . ',' . $lokasiPelangganLng;
+    $mapEmbedUrl = 'https://maps.google.com/maps?saddr=' . rawurlencode($lokasiToko)
+        . '&daddr=' . rawurlencode($lokasiPelanggan) . '&z=17&output=embed';
+    $mapDirectionsUrl = 'https://www.google.com/maps/dir/?api=1&origin='
+        . rawurlencode($lokasiToko) . '&destination=' . rawurlencode($lokasiPelanggan);
 }
 
 $stmtDetail = $conn->prepare('
@@ -32,23 +65,42 @@ $stmtDetail->bind_param('i', $id_pesanan);
 $stmtDetail->execute();
 $detail = $stmtDetail->get_result()->fetch_all(MYSQLI_ASSOC);
 
-// Get distance for delivery time estimation
-$jarakKm = $pesanan['jarak_km'] ?? 0;
+// Treat the database DATETIME as local WIB time and calculate all stage windows
+// from the original order time so the ETA stays stable across page refreshes.
+$jarakKm = $pesanan['jarak_km'] !== null ? (float)$pesanan['jarak_km'] : null;
+$zonaWib = new DateTimeZone('Asia/Jakarta');
+$waktuPesan = new DateTimeImmutable($pesanan['tanggal'], $zonaWib);
+$estimasiTotalMenit = $jarakKm === null ? null : ($jarakKm < 5 ? 60 : 120);
+$estimasiTotalJam = $estimasiTotalMenit === null ? null : intdiv($estimasiTotalMenit, 60);
+$waktuTibaMaksimal = $estimasiTotalMenit === null
+    ? null
+    : $waktuPesan->modify("+{$estimasiTotalMenit} minutes");
 
-function hitungEstimasiPengiriman($jarakKm) {
-    if ($jarakKm <= 1) {
-        return ['min' => 15, 'max' => 30];
-    } elseif ($jarakKm <= 2) {
-        return ['min' => 30, 'max' => 45];
-    } elseif ($jarakKm <= 5) {
-        return ['min' => 45, 'max' => 60];
-    } else {
-        return ['min' => 60, 'max' => 90];
-    }
+$menitDurasiDiproses = 10;
+$sisaMenitEstimasi = $estimasiTotalMenit === null ? null : $estimasiTotalMenit - $menitDurasiDiproses;
+$menitDurasiDiterima = $sisaMenitEstimasi === null
+    ? null
+    : (int)(round(($sisaMenitEstimasi * 0.2) / 10) * 10);
+$menitMulaiKurir = $menitDurasiDiterima === null
+    ? null
+    : $menitDurasiDiterima + $menitDurasiDiproses;
+$menitDurasiDibawa = $estimasiTotalMenit === null
+    ? null
+    : $estimasiTotalMenit - $menitMulaiKurir;
+$waktuTahap = $estimasiTotalMenit === null ? [] : [
+    'Diterima' => [0, $menitDurasiDiterima],
+    'Diproses' => [$menitDurasiDiterima, $menitMulaiKurir],
+    'Dibawa' => [$menitMulaiKurir, $estimasiTotalMenit],
+    'Sampai' => [$estimasiTotalMenit, $estimasiTotalMenit]
+];
+
+// Subtotal produk dihitung ulang dari detail pesanan.
+// Kolom pesanan.total sudah berisi (subtotal + ongkir), jadi jangan menambahkan ongkir lagi.
+$subtotalProduk = 0;
+foreach ($detail as $item) {
+    $subtotalProduk += $item['harga'] * $item['jumlah'];
 }
-
-$estimasi = hitungEstimasiPengiriman($jarakKm);
-$estimasiMenit = "{$estimasi['min']}-{$estimasi['max']} menit";
+$totalBayar = $subtotalProduk + (int)($pesanan['ongkir'] ?? 0);
 
 $statusTimeline = [
     'Diterima' => [
@@ -56,7 +108,7 @@ $statusTimeline = [
         'desc' => 'Pesanan diterima oleh toko',
         'icon' => '📥',
         'color' => '#1f7a4d',
-        'estimated' => '0-1 Jam',
+        'estimated' => $estimasiTotalMenit === null ? 'Belum tersedia' : "{$menitDurasiDiterima} menit",
         'db_status' => 'Menunggu'
     ],
     'Diproses' => [
@@ -64,7 +116,7 @@ $statusTimeline = [
         'desc' => 'Pesanan diproses & dikemas',
         'icon' => '📦',
         'color' => '#2b9a63',
-        'estimated' => '1-3 Jam',
+        'estimated' => $estimasiTotalMenit === null ? 'Belum tersedia' : "{$menitDurasiDiproses} menit",
         'db_status' => 'Diproses'
     ],
     'Dibawa' => [
@@ -72,7 +124,7 @@ $statusTimeline = [
         'desc' => 'Kurir internal mengambil & mengantar',
         'icon' => '🚚',
         'color' => '#e67e22',
-        'estimated' => $estimasiMenit,
+        'estimated' => $estimasiTotalMenit === null ? 'Belum tersedia' : "{$menitDurasiDibawa} menit",
         'db_status' => 'Dikirim'
     ],
     'Sampai' => [
@@ -80,10 +132,26 @@ $statusTimeline = [
         'desc' => 'Pesanan sampai di tangan pelanggan',
         'icon' => '✅',
         'color' => '#27ae60',
-        'estimated' => 'Selesai',
+        'estimated' => $estimasiTotalMenit === null ? 'Belum tersedia' : "Maks. {$estimasiTotalJam} jam",
         'db_status' => 'Selesai'
     ]
 ];
+
+foreach ($statusTimeline as $key => &$step) {
+    if ($estimasiTotalMenit !== null) {
+        [$mulaiMenit, $selesaiMenit] = $waktuTahap[$key];
+        $waktuMulai = $waktuPesan->modify("+{$mulaiMenit} minutes");
+        $waktuSelesai = $waktuPesan->modify("+{$selesaiMenit} minutes");
+        $rentangWaktu = $waktuMulai->format('H:i');
+        if ($mulaiMenit !== $selesaiMenit) {
+            $rentangWaktu .= ' - ' . $waktuSelesai->format('H:i');
+        }
+        $step['time_range'] = $rentangWaktu;
+    } else {
+        $step['time_range'] = null;
+    }
+}
+unset($step);
 
 $currentStatus = $pesanan['status_pesanan'];
 $statusOrder = ['Menunggu', 'Diproses', 'Dikirim', 'Selesai'];
@@ -322,6 +390,9 @@ function getStatusClass($stepKey, $currentIndex, $statusOrder, $statusTimeline) 
         .back-btn:hover {
             text-decoration: underline;
         }
+        .tracking-map-card {
+            margin: 20px 0;
+        }
         .status-banner {
             padding: 14px 18px;
             border-radius: 10px;
@@ -356,11 +427,11 @@ function getStatusClass($stepKey, $currentIndex, $statusOrder, $statusTimeline) 
                 <?php if (isset($_SESSION['id_pelanggan'])): ?>
                     <a href="pesanan.php">Pesanan <span class="badge" data-notif-badge="orders" style="margin-left:4px; display:none;"></span></a>
                     <a href="profil.php">Profil</a>
-                    <a href="logout.php" class="btn btn-outline btn-sm">Keluar</a>
+                    <a href="logout.php" class="btn btn-sm btn-logout">Keluar</a>
                 <?php else: ?>
                     <a href="pesanan.php">Pesanan</a>
-                    <a href="login.php" class="btn btn-outline btn-sm">Masuk</a>
-                    <a href="register.php" class="btn btn-primary btn-sm">Daftar</a>
+                    <a href="login.php" class="btn btn-sm btn-nav-login">Masuk</a>
+                    <a href="register.php" class="btn btn-sm btn-nav-register">Daftar</a>
                 <?php endif; ?>
             </nav>
         </div>
@@ -373,7 +444,7 @@ function getStatusClass($stepKey, $currentIndex, $statusOrder, $statusTimeline) 
             <div class="tracking-header">
                 <h1>Lacak Pesanan <span style="color:#666; font-weight:400;">#<?= $id_pesanan ?></span></h1>
                 <div class="meta">
-                    <span>📅 <?= date('d M Y H:i', strtotime($pesanan['tanggal'])) ?></span>
+                    <span>📅 <?= $waktuPesan->format('d M Y H:i') ?> WIB</span>
                     <span>👤 <?= htmlspecialchars($pesanan['nama_pelanggan']) ?></span>
                     <span>📱 <?= htmlspecialchars($pesanan['no_hp']) ?></span>
                 </div>
@@ -400,7 +471,14 @@ function getStatusClass($stepKey, $currentIndex, $statusOrder, $statusTimeline) 
                     <span class="icon">🚚</span>
                     <div>
                         <strong>Sedang Dikirim</strong>
-                        <div style="font-size:.9rem; margin-top:2px;">Kurir internal toko sedang mengantarkan pesanan Anda.</div>
+                        <div style="font-size:.9rem; margin-top:2px;">
+                            Kurir internal toko sedang mengantarkan pesanan Anda.
+                            <?php if ($waktuTibaMaksimal): ?>
+                                Estimasi maksimal tiba pukul <?= $waktuTibaMaksimal->format('H:i') ?> WIB.
+                            <?php else: ?>
+                                Estimasi waktu belum tersedia karena jarak pengiriman belum tercatat.
+                            <?php endif; ?>
+                        </div>
                     </div>
                 </div>
             <?php else: ?>
@@ -408,10 +486,37 @@ function getStatusClass($stepKey, $currentIndex, $statusOrder, $statusTimeline) 
                     <span class="icon">📋</span>
                     <div>
                         <strong><?= htmlspecialchars($currentStatus) ?></strong>
-                        <div style="font-size:.9rem; margin-top:2px;">Pesanan Anda sedang diproses. Estimasi pengiriman: 6-8 jam dari waktu pesan.</div>
+                        <div style="font-size:.9rem; margin-top:2px;">
+                            Pesanan Anda sedang diproses.
+                            <?php if ($waktuTibaMaksimal): ?>
+                                Estimasi maksimal tiba pukul <?= $waktuTibaMaksimal->format('H:i') ?> WIB
+                                (<?= $jarakKm < 5 ? '< 5' : '≥ 5' ?> km: maksimal <?= $estimasiTotalJam ?> jam sejak pemesanan).
+                            <?php else: ?>
+                                Estimasi waktu belum tersedia karena jarak pengiriman belum tercatat.
+                            <?php endif; ?>
+                        </div>
                     </div>
                 </div>
             <?php endif; ?>
+
+            <section class="delivery-map-card tracking-map-card" aria-labelledby="tracking-map-title">
+                <h2 id="tracking-map-title">Peta Lokasi Pengiriman</h2>
+                <?php if ($lokasiPelangganLat !== null && $lokasiPelangganLng !== null): ?>
+                    <div class="delivery-map-legend">
+                        <span><i class="delivery-map-legend-pin delivery-map-legend-pin--store"></i>Toko E-Grocery</span>
+                        <span><i class="delivery-map-legend-pin delivery-map-legend-pin--customer"></i>Alamat Pelanggan</span>
+                    </div>
+                    <iframe id="tracking-delivery-map" class="delivery-map-canvas" style="height: 300px; width: 100%; display: block;" src="<?= htmlspecialchars($mapEmbedUrl, ENT_QUOTES, 'UTF-8') ?>" title="Google Maps rute dari Toko E-Grocery ke alamat pelanggan" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+                    <p class="delivery-map-note">
+                        Peta menampilkan rute Google Maps dari toko ke alamat pengiriman.<?php if ($jarakKm !== null): ?>
+                            Jarak perkiraan ongkir: <?= number_format($jarakKm, 1, ',', '.') ?> km.
+                        <?php endif; ?>
+                    </p>
+                    <p><a class="btn btn-outline btn-sm" href="<?= htmlspecialchars($mapDirectionsUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer">Buka Rute di Google Maps</a></p>
+                <?php else: ?>
+                    <p class="hint">Peta belum tersedia karena titik lokasi pengiriman belum diatur pada profil pelanggan.</p>
+                <?php endif; ?>
+            </section>
 
             <div class="timeline">
                 <?php foreach ($statusTimeline as $key => $step): 
@@ -432,26 +537,13 @@ function getStatusClass($stepKey, $currentIndex, $statusOrder, $statusTimeline) 
                             <span class="timeline-estimated">⏱ Est. <?= $step['estimated'] ?></span>
                         </div>
                         <p class="timeline-desc"><?= $step['desc'] ?></p>
-                        <?php if ($cls !== 'pending'): ?>
                         <div class="timeline-time">
-                            <?php 
-                                $estHours = [
-                                    'Diterima' => ['min'=>0, 'max'=>1],
-                                    'Diproses' => ['min'=>1, 'max'=>3],
-                                    'Dibawa' => ['min'=>3, 'max'=>6],
-                                    'Sampai' => ['min'=>6, 'max'=>8]
-                                ];
-                                $base = strtotime($pesanan['tanggal']);
-                                $estMin = $base + $estHours[$key]['min'] * 3600;
-                                $estMax = $base + $estHours[$key]['max'] * 3600;
-                                if ($cls === 'completed' || $cls === 'active') {
-                                    echo '⏰ Perkiraan: ' . date('H:i', $estMin) . ' - ' . date('H:i', $estMax) . ' WIB';
-                                } else {
-                                    echo '⏳ Perkiraan: ' . date('H:i', $estMin) . ' - ' . date('H:i', $estMax) . ' WIB';
-                                }
-                            ?>
+                            <?php if ($step['time_range'] !== null): ?>
+                                <?= $cls === 'pending' ? '⏳' : '⏰' ?> Perkiraan: <?= $step['time_range'] ?> WIB
+                            <?php else: ?>
+                                ⏳ Estimasi jam tersedia setelah jarak tercatat.
+                            <?php endif; ?>
                         </div>
-                        <?php endif; ?>
                     </div>
                 </div>
                 <?php endforeach; ?>
@@ -483,11 +575,12 @@ function getStatusClass($stepKey, $currentIndex, $statusOrder, $statusTimeline) 
                     <?php endforeach; ?>
                 </div>
                 <div class="order-total">
-                    <span>Total</span>
-                    <span><?= rupiah($pesanan['total'] + $pesanan['ongkir']) ?></span>
+                    <span>Total Bayar</span>
+                    <span><?= rupiah($totalBayar) ?></span>
                 </div>
                 <div style="margin-top: 10px; font-size: .85rem; color: #666;">
-                    Termasuk ongkir: <?= rupiah($pesanan['ongkir']) ?> 
+                    Subtotal produk: <?= rupiah($subtotalProduk) ?>
+                    <?php if ((int)$pesanan['ongkir'] > 0): ?>· Ongkir: <?= rupiah($pesanan['ongkir']) ?><?php endif; ?>
                     <?php if ($pesanan['jarak_km']): ?>· Jarak: <?= number_format($pesanan['jarak_km'], 1) ?> km<?php endif; ?>
                 </div>
                 <div style="margin-top: 8px; font-size: .85rem; color: #666;">
@@ -496,7 +589,7 @@ function getStatusClass($stepKey, $currentIndex, $statusOrder, $statusTimeline) 
                 <div style="margin-top: 8px; font-size: .85rem; color: #666;">
                     Metode pembayaran: <?= htmlspecialchars($pesanan['metode_pembayaran']) ?>
                     <?php if ($pesanan['metode_pembayaran'] === 'Transfer' && $pesanan['bukti_transfer']): ?>
-                        · <a href="uploads/bukti/<?= htmlspecialchars($pesanan['bukti_transfer']) ?>" target="_blank" style="color:#1f7a4d;">Lihat bukti</a>
+                        · <a href="bukti_transfer.php?id=<?= (int)$pesanan['id_pesanan'] ?>" target="_blank" rel="noopener" style="color:#1f7a4d;">Lihat bukti</a>
                     <?php endif; ?>
                 </div>
             </div>

@@ -39,6 +39,8 @@ $ordersWithUnread = $notifData['orders'];
 <!DOCTYPE html>
 <html lang="id">
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Detail Pesanan #<?= (int)$pesanan['id_pesanan'] ?> - E-Grocery Admin</title>
     <link rel="stylesheet" href="../css/style.css">
     <script src="../js/notifications.js"></script>
@@ -75,18 +77,20 @@ $ordersWithUnread = $notifData['orders'];
                 Total: <strong><?= rupiah($pesanan['total']) ?></strong> |
                 Bayar: <?= htmlspecialchars($pesanan['metode_pembayaran']) ?>
                 <?php if ($pesanan['bukti_transfer'] && file_exists('../uploads/bukti/' . $pesanan['bukti_transfer'])): ?>
-                    <a href="../uploads/bukti/<?= rawurldecode($pesanan['bukti_transfer']) ?>" target="_blank" class="btn btn-outline btn-sm">Lihat Bukti</a>
+                    <a href="../bukti_transfer.php?id=<?= (int)$pesanan['id_pesanan'] ?>" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Lihat Bukti</a>
                 <?php endif; ?>
             </p>
 
             <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
                 <a href="chat_admin.php?id=<?= $idPesanan ?>" class="btn btn-primary btn-sm">
-                    💬 Chat Pelanggan<?= $unreadCount > 0 ? ' <span class="badge" style="margin-left:6px; background:#fff3cd; color:#856404;">'.$unreadCount.' baru</span>' : '' ?>
+                    💬 Chat Pelanggan
+                    <span data-room-unread-badge="<?= (int)$idPesanan ?>" class="badge" style="margin-left:6px; background:#fff3cd; color:#856404; display:<?= $unreadCount > 0 ? 'inline-flex' : 'none' ?>;"><?= (int)$unreadCount ?> baru</span>
                 </a>
             </div>
         </div>
 
         <h3>Isi Pesanan</h3>
+        <div class="table-responsive">
         <table class="table">
             <thead><tr><th>Produk</th><th>Harga</th><th>Jumlah</th><th>Subtotal</th></tr></thead>
             <tbody>
@@ -102,9 +106,11 @@ $ordersWithUnread = $notifData['orders'];
             </tbody>
             <tfoot><tr><th colspan="3" class="text-right">Total</th><th><?= rupiah($total) ?></th></tr></tfoot>
         </table>
+        </div>
 
         <div style="margin-top:20px;">
-            <form method="post" class="form-inline status-form" onsubmit="return confirm('Ubah status pesanan ini?')">
+            <form method="post" action="pesanan.php" class="form-inline status-form" onsubmit="return confirm('Ubah status pesanan ini?')">
+                <?= csrf_field() ?>
                 <input type="hidden" name="id_pesanan" value="<?= (int)$pesanan['id_pesanan'] ?>">
                 <select name="aksi">
                     <option value="">Ubah status…</option>
@@ -119,7 +125,8 @@ $ordersWithUnread = $notifData['orders'];
                 <button type="submit" class="btn btn-primary btn-sm">Terapkan</button>
             </form>
             <?php if (!in_array($pesanan['status_pesanan'], ['Selesai', 'Dibatalkan'], true)): ?>
-                <form method="post" style="display:inline; margin-left:6px" onsubmit="return confirm('Batalkan pesanan ini? Stok akan dikembalikan.');">
+                <form method="post" action="pesanan.php" style="display:inline; margin-left:6px" onsubmit="return confirm('Batalkan pesanan ini? Stok akan dikembalikan.');">
+                    <?= csrf_field() ?>
                     <input type="hidden" name="id_pesanan" value="<?= (int)$pesanan['id_pesanan'] ?>">
                     <button type="submit" name="aksi" value="batalkan" class="btn btn-danger btn-sm">Batalkan</button>
                 </form>

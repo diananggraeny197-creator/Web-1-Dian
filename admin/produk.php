@@ -39,6 +39,7 @@ $notifData = $GLOBALS['unreadData'] ?? ['chat'=>0,'orders'=>0,'is_admin'=>false,
             <div class="alert"><?= htmlspecialchars($info) ?></div>
         <?php endif; ?>
 
+        <div class="table-responsive">
         <table class="table">
             <thead>
                 <tr>
@@ -64,6 +65,7 @@ $notifData = $GLOBALS['unreadData'] ?? ['chat'=>0,'orders'=>0,'is_admin'=>false,
                         <td>
                             <a href="edit_produk.php?id=<?= (int)$p['id_produk'] ?>" class="btn btn-outline btn-sm">Edit</a>
                             <form method="post" action="hapus_produk.php" style="display:inline" onsubmit="return confirm('Hapus produk ini?');">
+                                <?= csrf_field() ?>
                                 <input type="hidden" name="id_produk" value="<?= (int)$p['id_produk'] ?>">
                                 <button class="btn btn-danger btn-sm">Hapus</button>
                             </form>
@@ -72,6 +74,7 @@ $notifData = $GLOBALS['unreadData'] ?? ['chat'=>0,'orders'=>0,'is_admin'=>false,
                 <?php endwhile; ?>
             </tbody>
         </table>
+        </div>
     </main>
     <script>
         document.addEventListener('DOMContentLoaded', function() {

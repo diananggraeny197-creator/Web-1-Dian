@@ -5,6 +5,7 @@ require_once 'includes/notifications.php';
 $keranjang = isset($_SESSION['keranjang']) ? $_SESSION['keranjang'] : [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_valid_csrf_token();
     $aksi = isset($_POST['aksi']) ? $_POST['aksi'] : '';
     $id = isset($_POST['id_produk']) ? (int)$_POST['id_produk'] : 0;
 
@@ -12,11 +13,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($aksi === 'hapus') {
             unset($keranjang[$id]);
         } elseif ($aksi === 'update') {
-            $jumlah = isset($_POST['jumlah']) ? max(1, (int)$_POST['jumlah']) : 1;
-            if ($jumlah > $keranjang[$id]['stok']) {
-                $_SESSION['info'] = 'Jumlah tidak boleh melebihi stok (' . $keranjang[$id]['stok'] . ').';
+            $jumlahInput = $_POST['jumlah'] ?? null;
+            $jumlah = is_string($jumlahInput) ? filter_var($jumlahInput, FILTER_VALIDATE_INT) : false;
+            if ($jumlah === false || $jumlah < 1) {
+                $_SESSION['info'] = 'Jumlah harus berupa bilangan bulat minimal 1.';
             } else {
-                $keranjang[$id]['jumlah'] = $jumlah;
+                $stmt = $conn->prepare('SELECT stok FROM produk WHERE id_produk = ?');
+                $stmt->bind_param('i', $id);
+                $stmt->execute();
+                $produkTersedia = $stmt->get_result()->fetch_assoc();
+                $stokTersedia = $produkTersedia ? (int)$produkTersedia['stok'] : 0;
+                $keranjang[$id]['stok'] = $stokTersedia;
+                if ($jumlah > $stokTersedia) {
+                    $_SESSION['info'] = 'Stok "' . $keranjang[$id]['nama'] . '" hanya tersisa ' . $stokTersedia . ' buah.';
+                } else {
+                    $keranjang[$id]['jumlah'] = $jumlah;
+                }
             }
         }
     }
@@ -24,6 +36,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Location: keranjang.php');
     exit;
 }
+
+$stockErrors = [];
+foreach ($keranjang as $idProduk => &$item) {
+    $idProduk = (int)$idProduk;
+    $stmt = $conn->prepare('SELECT stok FROM produk WHERE id_produk = ?');
+    $stmt->bind_param('i', $idProduk);
+    $stmt->execute();
+    $produkTersedia = $stmt->get_result()->fetch_assoc();
+    $stokTersedia = $produkTersedia ? (int)$produkTersedia['stok'] : 0;
+    $item['stok'] = $stokTersedia;
+    if ((int)$item['jumlah'] > $stokTersedia) {
+        $stockErrors[] = 'Stok "' . $item['nama'] . '" hanya tersisa ' . $stokTersedia . ' buah. Ubah jumlah atau hapus produk dari keranjang.';
+    }
+}
+unset($item);
+$_SESSION['keranjang'] = $keranjang;
 
 $total = 0;
 foreach ($keranjang as $item) {
@@ -52,11 +80,11 @@ unset($_SESSION['info']);
                 <?php if (isset($_SESSION['id_pelanggan'])): ?>
                     <a href="pesanan.php">Pesanan <span class="badge" data-notif-badge="orders" style="margin-left:4px; display:none;"></span></a>
                     <a href="profil.php">Profil</a>
-                    <a href="logout.php" class="btn btn-outline btn-sm">Keluar</a>
+                    <a href="logout.php" class="btn btn-sm btn-logout">Keluar</a>
                 <?php else: ?>
                     <a href="pesanan.php">Pesanan</a>
-                    <a href="login.php" class="btn btn-outline btn-sm">Masuk</a>
-                    <a href="register.php" class="btn btn-primary btn-sm">Daftar</a>
+                    <a href="login.php" class="btn btn-sm btn-nav-login">Masuk</a>
+                    <a href="register.php" class="btn btn-sm btn-nav-register">Daftar</a>
                 <?php endif; ?>
             </nav>
         </div>
@@ -69,9 +97,14 @@ unset($_SESSION['info']);
             <div class="alert"><?= htmlspecialchars($info) ?></div>
         <?php endif; ?>
 
+        <?php foreach ($stockErrors as $stockError): ?>
+            <div class="alert alert-error"><?= htmlspecialchars($stockError) ?></div>
+        <?php endforeach; ?>
+
         <?php if (!$keranjang): ?>
             <p class="empty">Keranjang masih kosong. <a href="produk.php">Mulai belanja</a>.</p>
         <?php else: ?>
+            <div class="table-responsive">
             <table class="table">
                 <thead>
                     <tr>
@@ -89,6 +122,7 @@ unset($_SESSION['info']);
                             <td><?= rupiah($item['harga']) ?></td>
                             <td>
                                 <form method="post" class="form-inline">
+                                    <?= csrf_field() ?>
                                     <input type="hidden" name="id_produk" value="<?= (int)$item['id_produk'] ?>">
                                     <input type="hidden" name="aksi" value="update">
                                     <input type="number" name="jumlah" value="<?= (int)$item['jumlah'] ?>" min="1" max="<?= (int)$item['stok'] ?>" style="width:70px">
@@ -98,6 +132,7 @@ unset($_SESSION['info']);
                             <td><?= rupiah($item['harga'] * $item['jumlah']) ?></td>
                             <td>
                                 <form method="post" onsubmit="return confirm('Hapus item ini?');">
+                                    <?= csrf_field() ?>
                                     <input type="hidden" name="id_produk" value="<?= (int)$item['id_produk'] ?>">
                                     <input type="hidden" name="aksi" value="hapus">
                                     <button class="btn btn-danger btn-sm">Hapus</button>
@@ -113,10 +148,15 @@ unset($_SESSION['info']);
                     </tr>
                 </tfoot>
             </table>
+            </div>
 
             <div class="actions">
                 <a href="produk.php" class="btn btn-outline">Lanjut Belanja</a>
-                <a href="checkout.php" class="btn btn-primary">Checkout</a>
+                <?php if (!$stockErrors): ?>
+                    <a href="checkout.php" class="btn btn-primary">Checkout</a>
+                <?php else: ?>
+                    <button type="button" class="btn btn-primary" disabled title="Sesuaikan jumlah dengan stok yang tersedia">Checkout</button>
+                <?php endif; ?>
             </div>
         <?php endif; ?>
     </main>

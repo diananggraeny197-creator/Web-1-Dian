@@ -1,8 +1,4 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once __DIR__ . '/../config/koneksi.php';
 require_once __DIR__ . '/../includes/notifications.php';
 
@@ -13,29 +9,24 @@ if (isset($_SESSION['id_admin'])) {
 
 $errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_valid_csrf_token();
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
 
     if (isset($conn) && $conn) {
         // Cuma cek kolom username (biar gak error kolom email missing)
-        $stmt = $conn->prepare('SELECT * FROM admin WHERE username = ?');
+        $stmt = $conn->prepare('SELECT id_admin, username, password FROM admin WHERE username = ?');
         if ($stmt) {
             $stmt->bind_param('s', $username);
             $stmt->execute();
             $admin = $stmt->get_result()->fetch_assoc();
 
-            if ($admin) {
-                if (
-                    password_verify($password, $admin['password']) || 
-                    md5($password) === $admin['password'] || 
-                    $password === $admin['password']
-                ) {
-                    session_regenerate_id(true);
-                    $_SESSION['id_admin'] = $admin['id_admin'];
-                    $_SESSION['username_admin'] = $admin['username'];
-                    header('Location: index.php');
-                    exit;
-                }
+            if ($admin && password_verify($password, $admin['password'])) {
+                session_regenerate_id(true);
+                $_SESSION['id_admin'] = $admin['id_admin'];
+                $_SESSION['username_admin'] = $admin['username'];
+                header('Location: index.php');
+                exit;
             }
         }
     }
@@ -59,6 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="alert alert-error"><?= htmlspecialchars($e) ?></div>
             <?php endforeach; ?>
             <form method="post" autocomplete="off">
+                <?= csrf_field() ?>
                 <div class="form-group">
                     <label>Username Admin</label>
                     <input type="text" name="username" required autocomplete="new-username" placeholder="admin">

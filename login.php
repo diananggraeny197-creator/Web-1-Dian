@@ -7,11 +7,15 @@ if (isset($_SESSION['id_pelanggan'])) {
     exit;
 }
 
-$redirect = isset($_GET['redirect']) ? $_GET['redirect'] : 'index.php';
+$redirect = $_GET['redirect'] ?? 'index.php';
+if (!in_array($redirect, ['index.php', 'checkout.php'], true)) {
+    $redirect = 'index.php';
+}
 
 $errors = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_valid_csrf_token();
     $email    = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
 
@@ -25,6 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $user = $stmt->get_result()->fetch_assoc();
 
         if ($user && password_verify($password, $user['password'])) {
+            session_regenerate_id(true);
             $_SESSION['id_pelanggan'] = (int)$user['id_pelanggan'];
             $_SESSION['nama_pelanggan'] = $user['nama'];
             header('Location: ' . $redirect);
@@ -51,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <nav>
                 <a href="index.php">Beranda</a>
                 <a href="produk.php">Produk</a>
-                <a href="register.php">Daftar</a>
+                <a href="register.php" class="btn btn-sm btn-nav-register">Daftar</a>
             </nav>
         </div>
     </header>
@@ -68,15 +73,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="alert alert-success">Registrasi berhasil! Silakan masuk.</div>
             <?php endif; ?>
 
-            <form method="post" novalidate>
+            <form method="post" autocomplete="off" novalidate>
+                <?= csrf_field() ?>
                 <input type="hidden" name="redirect" value="<?= htmlspecialchars($redirect) ?>">
                 <div class="form-group">
                     <label>Email</label>
-                    <input type="email" name="email" value="<?= htmlspecialchars($_POST['email'] ?? '') ?>" required>
+                    <input type="email" name="email" placeholder="Masukkan email" autocomplete="off" value="<?= htmlspecialchars($_POST['email'] ?? '') ?>" required>
                 </div>
                 <div class="form-group">
                     <label>Password</label>
-                    <input type="password" name="password" required>
+                    <input type="password" name="password" autocomplete="off" required>
                 </div>
                 <button type="submit" class="btn btn-primary btn-block">Masuk</button>
             </form>

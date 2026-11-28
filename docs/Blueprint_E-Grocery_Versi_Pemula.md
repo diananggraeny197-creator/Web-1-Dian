@@ -292,11 +292,7 @@ CREATE TABLE detail_pesanan (
 );
 ```
 
-Data awal admin (buat hash dari password "admin123" menggunakan `password_hash()`), contoh:
-
-```sql
-INSERT INTO admin (username, password) VALUES ('admin', 'HASH_DARI_password_hash');
-```
+Jangan menyimpan akun admin dengan password bawaan di file SQL. Buat akun awal memakai password unik yang kuat dan simpan hanya hasil `password_hash()`. Petunjuk pembuatan akun lokal melalui CLI tersedia di `README.md`.
 
 ## **9. Relasi Database**
 
@@ -418,7 +414,7 @@ Agar sesuai untuk pemula, fitur enterprise dari blueprint awal tidak digunakan d
 - Redis
 - Kafka/RabbitMQ
 - API Gateway
-- Google Maps API
+- Peta Google Maps Embed untuk lokasi pelanggan dan rute pengiriman
 - GPS dan live tracking kurir
 - WebSocket
 - Payment Gateway (sistem hanya COD dan Transfer manual)

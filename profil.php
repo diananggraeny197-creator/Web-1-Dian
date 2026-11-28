@@ -23,15 +23,21 @@ if (!$pelanggan) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_valid_csrf_token();
     $nama    = trim($_POST['nama'] ?? '');
     $no_hp   = trim($_POST['no_hp'] ?? '');
     $alamat  = trim($_POST['alamat'] ?? '');
-    $lat     = isset($_POST['latitude']) && $_POST['latitude'] !== '' ? (float)$_POST['latitude'] : null;
-    $lng     = isset($_POST['longitude']) && $_POST['longitude'] !== '' ? (float)$_POST['longitude'] : null;
+    $rawLat  = trim($_POST['latitude'] ?? '');
+    $rawLng  = trim($_POST['longitude'] ?? '');
+    $lat     = $rawLat !== '' && is_numeric($rawLat) ? (float)$rawLat : null;
+    $lng     = $rawLng !== '' && is_numeric($rawLng) ? (float)$rawLng : null;
 
     if ($nama === '')     $errors[] = 'Nama wajib diisi.';
     if ($no_hp === '')    $errors[] = 'Nomor HP wajib diisi.';
     if ($alamat === '')   $errors[] = 'Alamat wajib diisi.';
+    if (($rawLat !== '') !== ($rawLng !== '')) $errors[] = 'Latitude dan longitude harus diisi berpasangan.';
+    if ($rawLat !== '' && (!is_numeric($rawLat) || $lat < -90 || $lat > 90)) $errors[] = 'Latitude harus berupa angka antara -90 dan 90.';
+    if ($rawLng !== '' && (!is_numeric($rawLng) || $lng < -180 || $lng > 180)) $errors[] = 'Longitude harus berupa angka antara -180 dan 180.';
 
     if (empty($errors)) {
         $stmt = $conn->prepare('UPDATE pelanggan SET nama = ?, no_hp = ?, alamat = ?, latitude = ?, longitude = ? WHERE id_pelanggan = ?');
@@ -59,8 +65,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link rel="stylesheet" href="css/style.css">
     <script src="js/notifications.js"></script>
     
-    <!-- CSS Leaflet.js untuk Peta -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 </head>
 <body>
     <header class="navbar">
@@ -72,14 +76,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <a href="keranjang.php">Keranjang</a>
                 <a href="pesanan.php">Pesanan <span class="badge" data-notif-badge="orders" style="margin-left:4px; display:none;"></span></a>
                 <a href="profil.php" style="font-weight:bold">Profil</a>
-                <a href="logout.php" class="btn btn-outline btn-sm">Keluar</a>
+                <a href="logout.php" class="btn btn-sm btn-logout">Keluar</a>
             </nav>
         </div>
     </header>
 
     <main class="container">
         <h2>Profil Saya</h2>
-        <p class="hint">Data ini akan otomatis terisi saat checkout. Geser pin di peta untuk menentukan lokasi tepat rumah Anda.</p>
+        <p class="hint">Data ini akan otomatis terisi saat checkout. Pilih lokasi dengan GPS atau tempel koordinat/tautan Google Maps.</p>
 
         <?php if ($info): ?>
             <div class="alert alert-success"><?= htmlspecialchars($info) ?></div>
@@ -90,6 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <div class="card" style="max-width: 600px;">
             <form method="post">
+                <?= csrf_field() ?>
                 <div class="form-group">
                     <label>Nama Lengkap</label>
                     <input type="text" name="nama" value="<?= htmlspecialchars($pelanggan['nama']) ?>" required>
@@ -110,15 +115,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <!-- Bagian Peta Interaktif -->
                 <div class="form-group">
                     <label>Titik Lokasi Pengiriman (Peta)</label>
-                    <div style="margin-bottom: 8px;">
-                        <button type="button" id="btn-gps" class="btn btn-outline btn-sm">📍 Gunakan Lokasi Saya Saat Ini</button>
+                    <div class="delivery-map-search">
+                        <label class="sr-only" for="map-address-search">Tempel tautan Google Maps atau koordinat</label>
+                        <input type="text" id="map-address-search" placeholder="Tempel link Google Maps atau koordinat (latitude, longitude)" autocomplete="off">
+                        <button type="button" id="map-address-search-button" class="btn btn-outline btn-sm">Cari / Buka Google Maps</button>
                     </div>
-                    <div id="map" style="height: 300px; width: 100%; border-radius: 8px; border: 1px solid #ccc; margin-bottom: 8px;"></div>
-                    <p class="hint">Geser pin merah atau klik pada peta tepat di lokasi rumah Anda.</p>
+                    <div class="delivery-map-actions">
+                        <button type="button" id="btn-gps" class="btn btn-outline btn-sm delivery-map-location-button">📍 Gunakan Lokasi Saya</button>
+                    </div>
+                    <iframe id="map" class="delivery-map-canvas" title="Peta Google Maps lokasi pengiriman" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+                    <p id="map-status" class="delivery-map-status" role="status" aria-live="polite">Peta dimuat setelah koordinat tersedia. Gunakan GPS, tempel koordinat, atau buka Google Maps untuk mencari lokasi.</p>
+                    <p class="hint">Koordinat tersimpan saat Anda menekan Simpan Perubahan. Peta iframe hanya untuk melihat lokasi; gunakan GPS atau koordinat/tautan agar pilihan tersinkron. Tautan pendek maps.app.goo.gl perlu dibuka lalu disalin sebagai koordinat atau URL Google Maps lengkap.</p>
 
-                    <!-- Input Tersembunyi (Otomatis terisi saat pin digeser/peta diklik) -->
-                    <input type="hidden" id="latitude" name="latitude" value="<?= htmlspecialchars($pelanggan['latitude'] ?? '') ?>">
-                    <input type="hidden" id="longitude" name="longitude" value="<?= htmlspecialchars($pelanggan['longitude'] ?? '') ?>">
+                    <div class="delivery-map-coordinates">
+                        <div class="form-group">
+                            <label for="latitude">Latitude</label>
+                            <input type="number" step="any" min="-90" max="90" id="latitude" name="latitude" value="<?= htmlspecialchars($_POST['latitude'] ?? $pelanggan['latitude'] ?? '') ?>" placeholder="-6.9">
+                        </div>
+                        <div class="form-group">
+                            <label for="longitude">Longitude</label>
+                            <input type="number" step="any" min="-180" max="180" id="longitude" name="longitude" value="<?= htmlspecialchars($_POST['longitude'] ?? $pelanggan['longitude'] ?? '') ?>" placeholder="109.6">
+                        </div>
+                    </div>
                 </div>
 
                 <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
@@ -130,68 +148,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div class="container">© <?= date('Y') ?> E-Grocery - Toko Sembako Online</div>
     </footer>
 
-    <!-- JS Leaflet.js -->
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="js/google-map-embed.js"></script>
     <script>
-        // Koordinat default jika pengguna belum punya koordinat (misal Jakarta)
-        const defaultLat = -6.2088;
-        const defaultLng = 106.8456;
-
-        const latInput = document.getElementById('latitude');
-        const lngInput = document.getElementById('longitude');
-
-        // Gunakan koordinat dari database jika ada
-        let curLat = parseFloat(latInput.value) || defaultLat;
-        let curLng = parseFloat(lngInput.value) || defaultLng;
-
-        // Inisialisasi Peta
-        const map = L.map('map').setView([curLat, curLng], 15);
-
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '© OpenStreetMap'
-        }).addTo(map);
-
-        // Buat Pin / Marker yang bisa digeser (draggable)
-        let marker = L.marker([curLat, curLng], { draggable: true }).addTo(map);
-
-        function setCoordinates(lat, lng) {
-            latInput.value = lat.toFixed(6);
-            lngInput.value = lng.toFixed(6);
-        }
-
-        // Jalankan sekali saat pertama dimuat jika belum ada koordinat
-        if (!latInput.value || !lngInput.value) {
-            setCoordinates(curLat, curLng);
-        }
-
-        // Event saat marker digeser
-        marker.on('dragend', function (e) {
-            const pos = e.target.getLatLng();
-            setCoordinates(pos.lat, pos.lng);
-        });
-
-        // Event saat peta diklik
-        map.on('click', function (e) {
-            marker.setLatLng(e.latlng);
-            setCoordinates(e.latlng.lat, e.latlng.lng);
-        });
-
-        // Tombol Ambil Lokasi GPS HP/Laptop
-        document.getElementById('btn-gps').addEventListener('click', function() {
-            if (navigator.geolocation) {
-                navigator.geolocation.getCurrentPosition(function(position) {
-                    const lat = position.coords.latitude;
-                    const lng = position.coords.longitude;
-
-                    map.setView([lat, lng], 16);
-                    marker.setLatLng([lat, lng]);
-                    setCoordinates(lat, lng);
-                }, function() {
-                    alert('Gagal mengambil lokasi GPS. Pastikan izin lokasi di browser sudah diaktifkan.');
-                });
-            } else {
-                alert('Browser Anda tidak mendukung fitur Geolocation GPS.');
-            }
+        window.GoogleMapEmbed.initialize({
+            mapFrameId: 'map',
+            statusId: 'map-status',
+            latitudeInputId: 'latitude',
+            longitudeInputId: 'longitude',
+            gpsButtonId: 'btn-gps',
+            pasteInputId: 'map-address-search',
+            openButtonId: 'map-address-search-button'
         });
     </script>
 <?php
