@@ -35,36 +35,44 @@ echo "Memulai seeding produk...\n\n";
 $inserted = 0;
 $skipped = 0;
 
+$cek = $conn->prepare('SELECT 1 FROM produk WHERE nama_produk = ?');
+$ins = $conn->prepare('INSERT INTO produk (nama_produk, kategori, harga, stok, gambar) VALUES (?, ?, ?, ?, ?)');
+
 foreach ($produk as $p) {
-    $nama = $conn->real_escape_string($p[0]);
-    $kategori = $conn->real_escape_string($p[1]);
+    $nama = (string)$p[0];
+    $kategori = (string)$p[1];
     $harga = (int)$p[2];
     $stok = (int)$p[3];
-    $gambar = $p[4] ? $conn->real_escape_string($p[4]) : 'NULL';
+    $gambar = ($p[4] !== null && $p[4] !== '') ? (string)$p[4] : null;
 
-    $check = $conn->query("SELECT id_produk FROM produk WHERE nama_produk = '$nama'");
-    
-    if ($check && $check->num_rows > 0) {
+    $cek->bind_param('s', $nama);
+    $cek->execute();
+    $cek->store_result();
+
+    if ($cek->num_rows > 0) {
         echo "⏭  Skip (sudah ada): $nama\n";
         $skipped++;
         continue;
     }
 
-    $sql = "INSERT INTO produk (nama_produk, kategori, harga, stok, gambar) 
-            VALUES ('$nama', '$kategori', $harga, $stok, " . ($gambar === 'NULL' ? 'NULL' : "'$gambar'") . ")";
-    
-    if ($conn->query($sql)) {
+    $ins->bind_param('ssiis', $nama, $kategori, $harga, $stok, $gambar);
+
+    if ($ins->execute()) {
         echo "✅  Berhasil: $nama (Rp " . number_format($harga, 0, ',', '.') . ", Stok: $stok)\n";
         $inserted++;
     } else {
-        echo "❌  Gagal: $nama - " . $conn->error . "\n";
+        echo "❌  Gagal: $nama - " . $ins->error . "\n";
     }
 }
+
+$total = $conn->query('SELECT COUNT(*) AS c FROM produk')->fetch_assoc()['c'];
 
 echo "\n==========================\n";
 echo "Selesai!\n";
 echo "Ditambahkan: $inserted produk\n";
 echo "Dilewati: $skipped produk\n";
-echo "Total produk di DB: " . $conn->query("SELECT COUNT(*) as c FROM produk")->fetch_assoc()['c'] . "\n";
+echo "Total produk di DB: " . $total . "\n";
 
+$cek->close();
+$ins->close();
 $conn->close();
