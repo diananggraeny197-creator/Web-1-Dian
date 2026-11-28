@@ -1,5 +1,9 @@
 <?php
-$readEnvironmentValue = static function ($name, $default) {
+$localConfig = is_file(__DIR__ . '/app.local.php') ? require __DIR__ . '/app.local.php' : [];
+$readEnvironmentValue = static function ($name, $default) use ($localConfig) {
+    if (isset($localConfig[$name])) {
+        return (string)$localConfig[$name];
+    }
     $value = getenv($name);
     return $value === false ? $default : $value;
 };
