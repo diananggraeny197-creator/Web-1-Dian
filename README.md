@@ -134,3 +134,7 @@ Gunakan database lokal dan data uji yang boleh diubah. Jangan memakai data pelan
 ## Catatan peta
 
 Peta menggunakan iframe Google Maps Embed tanpa Google Maps JavaScript API key. Browser meminta izin untuk akses GPS; geolokasi memerlukan HTTPS atau `localhost`. Tautan pendek `maps.app.goo.gl` perlu dibuka di Google Maps, lalu koordinat atau URL lengkapnya disalin ke formulir.
+
+## Dokumentasi tambahan
+
+- [Diagram relasi database (ERD)](docs/ERD.md)
