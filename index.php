@@ -297,17 +297,18 @@ $produkTerbaru = $stmt->get_result();
         const modalClose = modal.querySelector('.modal-close');
         const modalOverlay = modal.querySelector('.modal-overlay');
 
+        function escapeHtml(s){var d=document.createElement(`div`);d.textContent=(s==null?``:s);return d.innerHTML.split(String.fromCharCode(34)).join(`&quot;`).split(String.fromCharCode(39)).join(`&#39;`);}
         function openModal(produk) {
             modalBody.innerHTML = `
                 ${produk.gambar && produk.gambar_exists
-                    ? `<img src="uploads/produk/${produk.gambar}" alt="${produk.nama_produk}" class="modal-gambar">`
+                    ? `<img src="uploads/produk/${encodeURIComponent(produk.gambar)}" alt="${escapeHtml(produk.nama_produk)}" class="modal-gambar">`
                     : `<div class="modal-placeholder">📦</div>`
                 }
-                <span class="modal-kategori">${produk.kategori}</span>
-                <h2 class="modal-nama">${produk.nama_produk}</h2>
+                <span class="modal-kategori">${escapeHtml(produk.kategori)}</span>
+                <h2 class="modal-nama">${escapeHtml(produk.nama_produk)}</h2>
                 <div class="modal-harga">${produk.harga_format}</div>
-                <div class="modal-stok">Stok: ${produk.stok} ${produk.satuan || 'pcs'}</div>
-                <p class="modal-desc">${produk.deskripsi || 'Produk berkualitas tinggi dengan harga terjangkau. Cocok untuk kebutuhan sehari-hari.'}</p>
+                <div class="modal-stok">Stok: ${produk.stok} ${escapeHtml(produk.satuan || 'pcs')}</div>
+                <p class="modal-desc">${escapeHtml(produk.deskripsi) || 'Produk berkualitas tinggi dengan harga terjangkau. Cocok untuk kebutuhan sehari-hari.'}</p>
                 <div class="modal-actions">
                     <button class="modal-btn modal-btn-secondary" onclick="closeModal()">Tutup</button>
                     <a href="detail_produk.php?id=${produk.id_produk}" class="modal-btn modal-btn-primary">Detail & Beli</a>
