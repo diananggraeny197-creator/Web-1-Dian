@@ -49,7 +49,7 @@ e-grocery/
 ├── assets/sounds/          # Aset audio notifikasi
 ├── config/                 # Konfigurasi aplikasi dan koneksi database
 ├── css/                    # Stylesheet utama
-├── database/migrations/    # Migrasi untuk database lama
+├── database/               # Skema (schema.sql) dan migrasi database lama
 ├── docs/                   # Dokumentasi tambahan
 ├── images/                 # Ikon aplikasi/PWA
 ├── includes/               # Helper CSRF, upload, lokasi, dan CLI
