@@ -61,7 +61,6 @@ e-grocery/
 ├── keranjang.php           # Keranjang belanja
 ├── checkout.php            # Checkout
 ├── pesanan.php             # Pesanan pelanggan
-├── e_grocery.sql           # Skema dan data awal database
 ├── manifest.json           # Metadata PWA
 └── sw.js                   # Service Worker
 ```
@@ -70,7 +69,7 @@ e-grocery/
 
 1. Salin repository ke `D:\xampp\htdocs\e-grocery` (sesuaikan huruf drive jika lokasi XAMPP berbeda).
 2. Jalankan Apache dan MySQL dari XAMPP Control Panel.
-3. Buka phpMyAdmin (`http://localhost/phpmyadmin`) dan import `e_grocery.sql`.
+3. Buka phpMyAdmin (`http://localhost/phpmyadmin`) dan import `database/schema.sql`.
 4. Buka `http://localhost/e-grocery/`.
 5. Daftarkan akun pelanggan melalui menu **Daftar**.
 6. Buat akun admin melalui PowerShell. Gunakan password unik minimal 12 karakter; password tidak disimpan di repository:
@@ -102,7 +101,7 @@ Untuk menambahkan katalog contoh tambahan ke database lokal, jalankan `D:\xampp\
 
 ### Database lama
 
-Database baru yang diimpor dari `e_grocery.sql` sudah menyertakan kolom koordinat pesanan dan tabel konfigurasi toko. Untuk database lama, jalankan migrasi yang sesuai satu kali melalui phpMyAdmin:
+Database baru yang diimpor dari `database/schema.sql` sudah menyertakan kolom koordinat pesanan dan tabel konfigurasi toko. Untuk database lama, jalankan migrasi yang sesuai satu kali melalui phpMyAdmin:
 
 - `database/migrations/add-store-location.sql`
 - `database/migrations/add-order-coordinates.sql`

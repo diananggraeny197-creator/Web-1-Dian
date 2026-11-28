@@ -1,6 +1,6 @@
 -- ============================================================
 -- E-Grocery Database Setup (Versi Pemula)
--- Jalankan di phpMyAdmin atau: mysql -u root < e_grocery.sql
+-- Jalankan di phpMyAdmin atau: mysql -u root < database/schema.sql
 -- ============================================================
 
 CREATE DATABASE IF NOT EXISTS e_grocery CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
