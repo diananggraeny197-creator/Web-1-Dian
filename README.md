@@ -3,7 +3,7 @@
 Aplikasi toko sembako online berbasis PHP dan MySQL. Pelanggan dapat melihat produk, membuat pesanan, memilih pengiriman, dan berkomunikasi dengan admin. Admin mengelola produk serta memproses pesanan.
 
 🌐 **Live Website:** [https://egrocery-dian.freedev.app](https://egrocery-dian.freedev.app)
-
+ link admin : https://egrocery-dian.freedev.app/admin/login.php
 
 ## Teknologi
 
