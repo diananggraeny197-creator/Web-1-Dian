@@ -16,56 +16,110 @@ Aplikasi toko sembako online berbasis PHP dan MySQL. Pelanggan dapat melihat pro
 
 ### Pelanggan
 
-- Beranda, katalog dengan filter kategori, dan detail produk
+- Beranda, katalog produk dengan filter kategori, dan detail produk
 - Registrasi serta login pelanggan
-- Keranjang belanja: memperbarui jumlah atau menghapus produk
-- Checkout dengan pembayaran COD atau transfer manual
-- Unggah bukti transfer JPG/JPEG/PNG (maksimal 2 MB); pembayaran tidak memakai payment gateway
-- Daftar pesanan, detail, pelacakan status, dan pembatalan pesanan yang masih menunggu
-- Profil pelanggan, alamat, dan koordinat pengiriman
-- Peta Google Maps Embed serta pemilihan lokasi melalui koordinat atau GPS
-- Chat dengan admin dan pemberitahuan pesanan/chat
+- Keranjang belanja berbasis sesi: menambah produk, memperbarui jumlah, dan menghapus produk
+- Checkout dengan COD atau transfer manual; transfer memerlukan unggahan bukti JPG/JPEG/PNG maksimal 2 MB dan tidak memakai payment gateway
+- Daftar dan detail pesanan, pelacakan status dengan estimasi/rute peta, serta pembatalan oleh pelanggan saat pesanan masih berstatus Menunggu
+- Profil pelanggan, alamat, serta koordinat pengiriman dari input koordinat, tautan Google Maps, atau GPS
+- Chat internal per pesanan, notifikasi pesanan/chat, dan tautan WhatsApp admin jika nomor toko dikonfigurasi
 
 ### Admin
 
-- Login dan logout admin serta dashboard ringkasan toko
-- CRUD produk, kategori, harga, stok, dan gambar
-- Daftar/detail pesanan, verifikasi bukti transfer, dan pembaruan status
-- Pembatalan pesanan dengan pemulihan stok
-- Chat pelanggan dan notifikasi pesanan/chat
+- Login/logout serta dashboard jumlah produk/pesanan, ringkasan penjualan, pesanan aktif, dan chat belum dibaca
+- CRUD produk (nama, kategori, harga, stok, dan gambar JPG/JPEG/PNG/WebP maksimal 2 MB)
+- Daftar/detail pesanan, pemeriksaan bukti transfer, dan perubahan status berurutan: Menunggu → Diproses → Dikirim → Selesai
+- Pembatalan pesanan aktif (Menunggu/Diproses/Dikirim) dengan pemulihan stok dalam transaksi
+- Chat pelanggan per pesanan, status baca pesan, dan notifikasi pesanan/chat
 
 ### Keamanan dan keandalan
 
 - Token CSRF pada form dan aksi penting
 - Prepared statements untuk query yang menerima input
-- Password disimpan sebagai hash; tidak ada kredensial admin bawaan
-- Validasi tipe, isi, dan ukuran file gambar di sisi server
+- Password disimpan sebagai hash; skema baru tidak membuat akun admin bawaan
+- Validasi ekstensi, MIME/isi, dan ukuran file gambar di sisi server
 - Harga dan stok checkout diverifikasi kembali di database dalam transaksi
-- Pembatalan pesanan dilindungi transaksi agar stok tidak dipulihkan dua kali
-- Service Worker hanya menyimpan aset statis publik, bukan halaman pribadi
+- Pembatalan pesanan dilindungi transaksi/locking agar stok tidak dipulihkan dua kali
+- Service Worker hanya menyimpan daftar aset statis publik; halaman privat dan respons pengguna tidak di-cache
 
 ## Struktur repository
 
 ```text
 e-grocery/
-├── admin/                  # Halaman dan autentikasi admin
-├── assets/sounds/          # Aset audio notifikasi
-├── config/                 # Konfigurasi aplikasi dan koneksi database
-├── css/                    # Stylesheet utama
-├── database/               # Skema (schema.sql) dan migrasi database lama
-├── docs/                   # Dokumentasi tambahan
-├── images/                 # Ikon aplikasi/PWA
-├── includes/               # Helper CSRF, upload, lokasi, dan CLI
-├── js/                     # JavaScript aplikasi dan notifikasi
-├── tools/                  # Utilitas setup yang hanya dapat dijalankan via CLI
-├── uploads/                # Gambar produk dan bukti transfer
-├── index.php               # Beranda
-├── produk.php              # Katalog produk
-├── keranjang.php           # Keranjang belanja
-├── checkout.php            # Checkout
-├── pesanan.php             # Pesanan pelanggan
-├── manifest.json           # Metadata PWA
-└── sw.js                   # Service Worker
+├── admin/                  # Dashboard, login, produk, pesanan, dan chat admin
+│   ├── auth_check.php
+│   ├── chat_admin.php
+│   ├── detail_pesanan.php
+│   ├── edit_produk.php
+│   ├── hapus_produk.php
+│   ├── index.php
+│   ├── login.php
+│   ├── logout.php
+│   ├── pesanan.php
+│   ├── produk.php
+│   └── tambah_produk.php
+├── assets/sounds/notification.wav
+├── config/
+│   ├── app.php             # Environment, default aplikasi, dan timezone WIB
+│   ├── app.local.example.php
+│   └── koneksi.php         # Koneksi mysqli dan session
+├── database/
+│   ├── schema.sql
+│   └── migrations/
+│       ├── add-order-coordinates.sql
+│       └── add-store-location.sql
+├── docs/
+│   ├── Blueprint_E-Grocery_Versi_Pemula.md
+│   └── ERD.md
+├── images/
+│   ├── icon-192.png
+│   └── icon-512.png
+├── includes/
+│   ├── cli_only.php
+│   ├── csrf.php
+│   ├── notifications.php
+│   ├── store_location.php
+│   ├── upload_validation.php
+│   └── wa.php
+├── js/
+│   ├── google-map-embed.js
+│   ├── notifications.js
+│   └── script.js
+├── css/style.css
+├── tools/
+│   ├── create_admin.php    # CLI saja
+│   └── seed_products.php   # CLI saja
+├── uploads/
+│   ├── .htaccess
+│   ├── bukti/
+│   │   ├── .gitkeep
+│   │   └── .htaccess       # Akses langsung bukti transfer diblokir
+│   └── produk/             # Gambar produk
+├── .env.example            # Referensi variabel lingkungan, bukan file dotenv aktif
+├── .gitattributes
+├── .gitignore
+├── .htaccess
+├── README.md
+├── ajax_chat.php
+├── ajax_get_produk.php
+├── ajax_notifications.php
+├── bukti_transfer.php
+├── chat.php
+├── check_admin_notifications.php
+├── checkout.php
+├── detail_pesanan.php
+├── detail_produk.php
+├── index.php
+├── keranjang.php
+├── lacak.php
+├── login.php
+├── logout.php
+├── pesanan.php
+├── produk.php
+├── profil.php
+├── register.php
+├── manifest.json
+└── sw.js
 ```
 
 ## Instalasi lokal dengan XAMPP
@@ -93,15 +147,19 @@ e-grocery/
 
    Setelah itu, buka `http://localhost/e-grocery/admin/login.php` dan masuk menggunakan username serta password yang baru dibuat.
 
+Konfigurasi bawaan di `config/app.php` memakai `localhost`, database `e_grocery`, user `root`, dan password kosong (default XAMPP). `database/schema.sql` membuat tabel dan 11 produk awal tanpa gambar; skrip seeder dapat menambahkan produk contoh dan melengkapi gambar yang masih kosong.
+
+Project membaca environment variables melalui `getenv()` dan membaca `config/app.local.php` jika file itu tersedia; nilai dalam file lokal mengambil prioritas atas environment variables. **Project tidak memuat file `.env` secara otomatis**; `.env.example` hanya contoh variabel inti dan tidak dibaca PHP. Untuk konfigurasi lokal, biarkan default XAMPP atau atur environment variables Apache / `config/app.local.php`.
+
 ### Akun demo
 
-Repository dan website live tidak menyediakan kredensial demo tetap yang dapat dibagikan dari dokumentasi ini. Jangan menyimpan username/password akun live di README atau repository publik.
+README dan repository publik tidak menyimpan password akun demo. Pada pemeriksaan live, halaman login/register pelanggan dan login admin tersedia, tetapi akun/password live tidak dapat diverifikasi tanpa akses pemilik. Jangan menganggap akun admin demo sudah dibuat atau mempublikasikan kredensial live.
 
 - **Pelanggan:** buat akun melalui menu **Daftar** di website live. Gunakan email uji yang dapat Anda akses dan password unik.
 - **Admin:** pemilik website perlu membuat akun admin sementara pada database hosting sebelum demonstrasi. Jika hosting tidak menyediakan CLI, ikuti langkah pembuatan hash dan SQL pada bagian [Konfigurasi hosting](#konfigurasi-hosting), lalu bagikan kredensial hanya secara pribadi kepada penguji.
 - Alur pemesanan dan chat memerlukan akun pelanggan; pengujian dashboard dan pemrosesan pesanan memerlukan akun admin. Hapus atau nonaktifkan akun sementara setelah penilaian.
 
-Untuk menambahkan katalog contoh tambahan ke database lokal, jalankan `D:\xampp\php\php.exe D:\xampp\htdocs\e-grocery\tools\seed_products.php` dari PowerShell. Perintah ini melewati produk yang namanya sudah ada.
+Untuk menambahkan katalog contoh tambahan ke database lokal, jalankan `D:\xampp\php\php.exe D:\xampp\htdocs\e-grocery\tools\seed_products.php` dari PowerShell. Perintah ini tidak menggandakan produk yang namanya sudah ada; ia hanya mengisi gambar produk lama jika kolom gambarnya kosong, tanpa menimpa gambar yang sudah terisi.
 
 ### Database lama
 
@@ -128,7 +186,7 @@ Jika hosting menyediakan environment variables, gunakan pengaturan berikut:
 | `WHATSAPP_PHONE` | Nomor WhatsApp admin/toko, digit saja; gunakan format `62...` |
 | `SESSION_COOKIE_SECURE` | Isi `1` jika situs selalu menggunakan HTTPS |
 
-Jika panel hosting tidak menyediakan environment variables (seperti beberapa shared hosting), salin `config/app.local.example.php` menjadi `config/app.local.php` melalui File Manager, lalu isi nilai `APP_ENV`, `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `WHATSAPP_PHONE`, dan `SESSION_COOKIE_SECURE` sesuai panel hosting. File `app.local.php` diabaikan Git dan folder `config` diblokir dari akses web. Jangan mengunggah file ini ke repository publik.
+Jika panel hosting tidak menyediakan environment variables (seperti beberapa shared hosting), salin `config/app.local.example.php` menjadi `config/app.local.php` melalui File Manager, lalu isi nilai `APP_ENV`, `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `WHATSAPP_PHONE`, dan `SESSION_COOKIE_SECURE` sesuai panel hosting. File lokal ini diprioritaskan daripada environment variables, diabaikan Git, dan folder `config` diblokir dari akses web. Jangan mengunggah file ini ke repository publik.
 
 Jika hosting tidak menyediakan CLI, buat hash password admin di XAMPP lokal menggunakan PowerShell:
 
