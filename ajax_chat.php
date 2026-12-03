@@ -60,6 +60,7 @@ if ($markRead) {
     $stmtRead->bind_param('is', $idPesanan, $pengirimLawan);
     $stmtRead->execute();
 
+    header('Content-Type: application/json; charset=utf-8');
     echo json_encode([
         'status' => 'success',
         'marked' => (int)$stmtRead->affected_rows

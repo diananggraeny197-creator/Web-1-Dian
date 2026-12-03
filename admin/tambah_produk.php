@@ -35,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (empty($errors)) {
-        $uploadDir = '../uploads/produk/';
+        $uploadDir = __DIR__ . '/../uploads/produk/';
         if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
             $errors[] = 'Gagal menyiapkan direktori gambar.';
         }
@@ -54,8 +54,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         } catch (mysqli_sql_exception $e) {
             error_log('Admin product insert failed: ' . $e->getMessage());
-            if ($namaGambar && is_file('../uploads/produk/' . $namaGambar)) {
-                unlink('../uploads/produk/' . $namaGambar);
+            if ($namaGambar && is_file(__DIR__ . '/../uploads/produk/' . $namaGambar)) {
+                unlink(__DIR__ . '/../uploads/produk/' . $namaGambar);
             }
             $errors[] = 'Gagal menyimpan produk.';
         }

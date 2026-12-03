@@ -36,3 +36,6 @@ Desktop.ini
 /node_modules/
 /coverage/
 e-grocery.lnk
+config/app.local.php
+e-grocery.zip
+pesan (2).php

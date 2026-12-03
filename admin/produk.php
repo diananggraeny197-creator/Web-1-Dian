@@ -52,7 +52,7 @@ $notifData = $GLOBALS['unreadData'] ?? ['chat'=>0,'orders'=>0,'is_admin'=>false,
                     <tr>
                         <td><?= (int)$p['id_produk'] ?></td>
                         <td>
-                            <?php if ($p['gambar'] && file_exists('../uploads/produk/' . $p['gambar'])): ?>
+                            <?php if ($p['gambar'] && is_file(__DIR__ . '/../uploads/produk/' . basename($p['gambar']))): ?>
                                 <img src="../uploads/produk/<?= htmlspecialchars($p['gambar']) ?>" class="thumb" alt="">
                             <?php else: ?>
                                 —

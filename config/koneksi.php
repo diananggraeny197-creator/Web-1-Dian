@@ -34,6 +34,16 @@ if ($conn->connect_error) {
     exit('Database tidak dapat diakses.');
 }
 
+try {
+    if (!$conn->query("SET time_zone = '+07:00'")) {
+        throw new mysqli_sql_exception($conn->error);
+    }
+} catch (mysqli_sql_exception $e) {
+    error_log('E-Grocery MySQL timezone configuration failed: ' . $e->getMessage());
+    http_response_code(500);
+    exit('Zona waktu database tidak dapat diatur.');
+}
+
 mysqli_set_charset($conn, 'utf8mb4');
 
 require_once __DIR__ . '/../includes/csrf.php';

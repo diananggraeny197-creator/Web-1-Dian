@@ -4,7 +4,7 @@
 (function() {
     'use strict';
 
-    const POLL_INTERVAL = 1000; // 1 second
+    const POLL_INTERVAL = 5000;
     const NOTIFICATION_TAG_PREFIX = 'egrocery-';
 
     const scriptElement = document.currentScript;
@@ -237,7 +237,7 @@
         try {
             const notif = new Notification(title, {
                 body: body,
-                icon: icon || '/favicon.ico',
+                icon: icon || resolveUrl('../images/icon-192.png'),
                 tag: NOTIFICATION_TAG_PREFIX + tag,
                 requireInteraction: true,
                 silent: false

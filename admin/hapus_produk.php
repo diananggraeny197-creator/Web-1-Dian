@@ -21,8 +21,8 @@ if ($produk) {
     $stmt->bind_param('i', $id);
     $stmt->execute();
 
-    if ($produk['gambar'] && file_exists('../uploads/produk/' . $produk['gambar'])) {
-        unlink('../uploads/produk/' . $produk['gambar']);
+    if ($produk['gambar'] && is_file(__DIR__ . '/../uploads/produk/' . basename($produk['gambar']))) {
+        unlink(__DIR__ . '/../uploads/produk/' . basename($produk['gambar']));
     }
 }
 

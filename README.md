@@ -69,7 +69,7 @@ e-grocery/
 
 1. Salin repository ke `D:\xampp\htdocs\e-grocery` (sesuaikan huruf drive jika lokasi XAMPP berbeda).
 2. Jalankan Apache dan MySQL dari XAMPP Control Panel.
-3. Buka phpMyAdmin (`http://localhost/phpmyadmin`) dan import `database/schema.sql`.
+3. Di phpMyAdmin, buat database `e_grocery`, pilih database itu, lalu import `database/schema.sql`.
 4. Buka `http://localhost/e-grocery/`.
 5. Daftarkan akun pelanggan melalui menu **Daftar**.
 6. Buat akun admin melalui PowerShell. Gunakan password unik minimal 12 karakter; password tidak disimpan di repository:
@@ -108,7 +108,11 @@ Database baru yang diimpor dari `database/schema.sql` sudah menyertakan kolom ko
 
 ## Konfigurasi hosting
 
-Konfigurasi lokal menggunakan `localhost`, database `e_grocery`, user `root`, dan password kosong melalui nilai fallback di `config/app.php`. Untuk hosting, atur environment variables berikut:
+Unggah isi repository langsung ke document root domain (misalnya `htdocs` atau `public_html`) jika domain diarahkan ke sana. Jangan menambahkan `/e-grocery` pada URL ketika aplikasi sudah berada di document root. Seluruh tautan halaman/aset aplikasi menggunakan path relatif agar tetap bekerja jika project dipasang dalam subfolder.
+
+Di panel hosting, buat database dan user MySQL terlebih dahulu. Pada phpMyAdmin hosting, pilih database yang dibuat provider sebelum mengimpor `database/schema.sql`; file skema tidak membuat atau memilih database dengan nama tetap, sehingga cocok dengan nama database berprefix pada shared hosting.
+
+Jika hosting menyediakan environment variables, gunakan pengaturan berikut:
 
 | Variabel | Keterangan |
 | --- | --- |
@@ -117,9 +121,45 @@ Konfigurasi lokal menggunakan `localhost`, database `e_grocery`, user `root`, da
 | `DB_NAME` | Nama database aplikasi |
 | `DB_USER` | User database khusus dengan hak akses minimum, bukan `root` |
 | `DB_PASSWORD` | Password user database |
+| `WHATSAPP_PHONE` | Nomor WhatsApp admin/toko, digit saja; gunakan format `62...` |
 | `SESSION_COOKIE_SECURE` | Isi `1` jika situs selalu menggunakan HTTPS |
 
-Buat/reset admin melalui CLI hosting. Jangan menyimpan kredensial di repository. Pada Apache, aktifkan aturan `.htaccess` (`AllowOverride`); pada Nginx, terapkan aturan blokir setara untuk file konfigurasi, dokumentasi, utilitas, SQL, dan bukti upload.
+Jika panel hosting tidak menyediakan environment variables (seperti beberapa shared hosting), salin `config/app.local.example.php` menjadi `config/app.local.php` melalui File Manager, lalu isi nilai `APP_ENV`, `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `WHATSAPP_PHONE`, dan `SESSION_COOKIE_SECURE` sesuai panel hosting. File `app.local.php` diabaikan Git dan folder `config` diblokir dari akses web. Jangan mengunggah file ini ke repository publik.
+
+Jika hosting tidak menyediakan CLI, buat hash password admin di XAMPP lokal menggunakan PowerShell:
+
+```powershell
+$securePassword = Read-Host "Password admin (minimal 12 karakter)" -AsSecureString
+$passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePassword)
+try {
+    $env:EGROCERY_ADMIN_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer)
+    $passwordHash = & "D:\xampp\php\php.exe" -r 'echo password_hash(getenv("EGROCERY_ADMIN_PASSWORD"), PASSWORD_DEFAULT);'
+    $passwordHash
+} finally {
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPointer)
+    Remove-Item Env:EGROCERY_ADMIN_PASSWORD -ErrorAction SilentlyContinue
+}
+```
+
+Salin hash yang dihasilkan, pilih database hosting di phpMyAdmin, lalu jalankan SQL berikut dengan username yang diinginkan:
+
+```sql
+INSERT INTO admin (username, password)
+VALUES ('admin-demo', 'PASTE_HASH_DI_SINI');
+```
+
+Hapus hash dari clipboard setelah akun dibuat. Gunakan password unik, jangan mengirim kredensial lewat chat, dan hapus akun demo sebelum situs dibuka untuk publik. Jika hosting menyediakan SSH/CLI, gunakan `tools/create_admin.php` untuk membuat atau mereset akun tanpa langkah manual phpMyAdmin.
+
+Pada Apache, pertahankan file `.htaccess` dan pastikan aturan `Require all denied`/rewrite didukung. Jika hosting menampilkan 500 setelah upload, cek Error Log hosting dan minta provider mengaktifkan `mod_rewrite`/aturan direktori yang didukung; jangan menghapus perlindungan file sensitif tanpa menggantinya. Pastikan `uploads/produk` dan `uploads/bukti` dapat ditulis PHP dengan permission yang direkomendasikan provider (umumnya 755 atau 775, bukan 777).
+
+### Database lama pada hosting
+
+Pilih database aplikasi yang benar di phpMyAdmin dan jalankan migrasi yang belum diterapkan satu per satu:
+
+- `database/migrations/add-store-location.sql`
+- `database/migrations/add-order-coordinates.sql`
+
+Jangan jalankan ulang migrasi kolom koordinat jika kolom tersebut sudah ada.
 
 ## Demo alur utama
 

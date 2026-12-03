@@ -104,8 +104,8 @@ unset($_SESSION['info']);
         <?php if (!$keranjang): ?>
             <p class="empty">Keranjang masih kosong. <a href="produk.php">Mulai belanja</a>.</p>
         <?php else: ?>
-            <div class="table-responsive">
-            <table class="table">
+            <div class="table-responsive mobile-table-wrapper">
+            <table class="table responsive-card-table cart-table">
                 <thead>
                     <tr>
                         <th>Produk</th>
@@ -118,9 +118,9 @@ unset($_SESSION['info']);
                 <tbody>
                     <?php foreach ($keranjang as $item): ?>
                         <tr>
-                            <td><?= htmlspecialchars($item['nama']) ?></td>
-                            <td><?= rupiah($item['harga']) ?></td>
-                            <td>
+                            <td class="cart-product"><?= htmlspecialchars($item['nama']) ?></td>
+                            <td class="cart-price" data-label="Harga"><?= rupiah($item['harga']) ?></td>
+                            <td class="cart-quantity" data-label="Jumlah">
                                 <form method="post" class="form-inline">
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="id_produk" value="<?= (int)$item['id_produk'] ?>">
@@ -129,8 +129,8 @@ unset($_SESSION['info']);
                                     <button class="btn btn-outline btn-sm">Ubah</button>
                                 </form>
                             </td>
-                            <td><?= rupiah($item['harga'] * $item['jumlah']) ?></td>
-                            <td>
+                            <td class="cart-subtotal" data-label="Subtotal"><?= rupiah($item['harga'] * $item['jumlah']) ?></td>
+                            <td class="cart-actions" data-label="Aksi">
                                 <form method="post" onsubmit="return confirm('Hapus item ini?');">
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="id_produk" value="<?= (int)$item['id_produk'] ?>">

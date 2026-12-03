@@ -16,7 +16,7 @@ $stmt->execute();
 $result = $stmt->get_result();
 
 if ($row = $result->fetch_assoc()) {
-    $gambarExists = $row['gambar'] && file_exists('uploads/produk/' . $row['gambar']);
+    $gambarExists = $row['gambar'] && is_file(__DIR__ . '/uploads/produk/' . basename($row['gambar']));
     echo json_encode([
         'success' => true,
         'data' => [

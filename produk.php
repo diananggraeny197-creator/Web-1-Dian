@@ -204,7 +204,7 @@ $stmtK = $conn->query('SELECT DISTINCT kategori FROM produk ORDER BY kategori');
                 ?>
                 <div class="card produk-card" onclick="openProdukModal(<?= $json ?>)" style="cursor:pointer;">
                     <div class="produk-gambar">
-                        <?php if ($p['gambar'] && file_exists('uploads/produk/' . $p['gambar'])): ?>
+                        <?php if ($p['gambar'] && is_file(__DIR__ . '/uploads/produk/' . basename($p['gambar']))): ?>
                             <img src="uploads/produk/<?= htmlspecialchars($p['gambar']) ?>" alt="<?= htmlspecialchars($p['nama_produk']) ?>">
                         <?php else: ?>
                             <span class="placeholder">📦</span>

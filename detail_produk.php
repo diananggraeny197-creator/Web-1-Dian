@@ -70,7 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <div class="detail-produk">
             <div class="produk-gambar besar">
-                <?php if ($produk['gambar'] && file_exists('uploads/produk/' . $produk['gambar'])): ?>
+                <?php if ($produk['gambar'] && is_file(__DIR__ . '/uploads/produk/' . basename($produk['gambar']))): ?>
                     <img src="uploads/produk/<?= htmlspecialchars($produk['gambar']) ?>" alt="<?= htmlspecialchars($produk['nama_produk']) ?>">
                 <?php else: ?>
                     <span class="placeholder">📦</span>

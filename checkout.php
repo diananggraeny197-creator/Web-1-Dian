@@ -179,7 +179,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $totalBayar = $subtotal + $ongkir;
 
             if ($namaBukti !== null) {
-                if (!move_uploaded_file($fileBukti['tmp_name'], 'uploads/bukti/' . $namaBukti)) {
+                $uploadDir = __DIR__ . '/uploads/bukti/';
+                if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+                    throw new DomainException('Gagal menyiapkan direktori bukti transfer.');
+                }
+                if (!move_uploaded_file($fileBukti['tmp_name'], $uploadDir . $namaBukti)) {
                     throw new DomainException('Gagal menyimpan bukti transfer.');
                 }
                 $buktiDipindah = true;
@@ -214,14 +218,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         } catch (DomainException $e) {
             mysqli_rollback($conn);
-            if ($buktiDipindah && is_file('uploads/bukti/' . $namaBukti)) {
-                unlink('uploads/bukti/' . $namaBukti);
+            if ($buktiDipindah && is_file(__DIR__ . '/uploads/bukti/' . $namaBukti)) {
+                unlink(__DIR__ . '/uploads/bukti/' . $namaBukti);
             }
             $errors[] = $e->getMessage();
         } catch (Throwable $e) {
             mysqli_rollback($conn);
-            if ($buktiDipindah && is_file('uploads/bukti/' . $namaBukti)) {
-                unlink('uploads/bukti/' . $namaBukti);
+            if ($buktiDipindah && is_file(__DIR__ . '/uploads/bukti/' . $namaBukti)) {
+                unlink(__DIR__ . '/uploads/bukti/' . $namaBukti);
             }
             error_log('Checkout failed for customer #' . $idPelanggan . ': ' . $e->getMessage());
             $errors[] = 'Terjadi kesalahan saat menyimpan pesanan. Silakan coba lagi.';
@@ -313,15 +317,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <div class="checkout-ringkasan">
                 <h3>Ringkasan Pesanan</h3>
-                <div class="table-responsive">
-                <table class="table">
+                <div class="table-responsive mobile-table-wrapper">
+                <table class="table responsive-card-table checkout-table">
                     <thead><tr><th>Produk</th><th>Jml</th><th>Subtotal</th></tr></thead>
                     <tbody>
                         <?php foreach ($keranjang as $item): ?>
                             <tr>
-                                <td><?= htmlspecialchars($item['nama']) ?></td>
-                                <td><?= (int)$item['jumlah'] ?></td>
-                                <td><?= rupiah($item['harga'] * $item['jumlah']) ?></td>
+                                <td class="checkout-product"><?= htmlspecialchars($item['nama']) ?></td>
+                                <td class="checkout-quantity" data-label="Jumlah"><?= (int)$item['jumlah'] ?></td>
+                                <td class="checkout-subtotal" data-label="Subtotal"><?= rupiah($item['harga'] * $item['jumlah']) ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>

@@ -1,17 +1,15 @@
 -- ============================================================
 -- E-Grocery Database Setup (Versi Pemula)
--- Jalankan di phpMyAdmin atau: mysql -u root < database/schema.sql
+-- Pilih database target di phpMyAdmin sebelum mengimpor file ini.
+-- CLI lokal: mysql -u root e_grocery < database/schema.sql
 -- ============================================================
-
-CREATE DATABASE IF NOT EXISTS e_grocery CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
-USE e_grocery;
 
 -- ---------- tabel admin ----------
 CREATE TABLE admin (
     id_admin INT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(50) NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------- tabel pelanggan ----------
 CREATE TABLE pelanggan (
@@ -24,7 +22,7 @@ CREATE TABLE pelanggan (
     latitude DECIMAL(10, 8) DEFAULT NULL,
     longitude DECIMAL(11, 8) DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------- tabel produk ----------
 CREATE TABLE produk (
@@ -34,7 +32,7 @@ CREATE TABLE produk (
     harga INT NOT NULL,
     stok INT NOT NULL DEFAULT 0,
     gambar VARCHAR(255)
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------- tabel pesanan ----------
 CREATE TABLE pesanan (
@@ -50,7 +48,7 @@ CREATE TABLE pesanan (
     bukti_transfer VARCHAR(255),
     status_pesanan ENUM('Menunggu','Diproses','Dikirim','Selesai','Dibatalkan') DEFAULT 'Menunggu',
     FOREIGN KEY (id_pelanggan) REFERENCES pelanggan(id_pelanggan)
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------- tabel detail_pesanan ----------
 CREATE TABLE detail_pesanan (
@@ -61,7 +59,7 @@ CREATE TABLE detail_pesanan (
     harga INT NOT NULL,
     FOREIGN KEY (id_pesanan) REFERENCES pesanan(id_pesanan) ON DELETE CASCADE,
     FOREIGN KEY (id_produk) REFERENCES produk(id_produk)
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------- tabel pesan (chat) ----------
 CREATE TABLE pesan (
@@ -72,14 +70,14 @@ CREATE TABLE pesan (
     dibaca TINYINT(1) DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (id_pesanan) REFERENCES pesanan(id_pesanan) ON DELETE CASCADE
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------- lokasi toko ----------
 CREATE TABLE konfigurasi_toko (
     id_konfigurasi TINYINT PRIMARY KEY,
     latitude DECIMAL(10, 8) NOT NULL,
     longitude DECIMAL(11, 8) NOT NULL
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------- data awal ----------
 INSERT INTO konfigurasi_toko (id_konfigurasi, latitude, longitude) VALUES

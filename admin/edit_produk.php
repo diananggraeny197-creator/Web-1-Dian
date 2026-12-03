@@ -41,7 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 2 * 1024 * 1024
             );
             $newImageName = bin2hex(random_bytes(16)) . '.' . $extension;
-            $uploadDir = '../uploads/produk/';
+            $uploadDir = __DIR__ . '/../uploads/produk/';
             if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
                 throw new RuntimeException('Gagal menyiapkan direktori gambar.');
             }
@@ -60,15 +60,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $conn->prepare('UPDATE produk SET nama_produk = ?, kategori = ?, harga = ?, stok = ?, gambar = ? WHERE id_produk = ?');
             $stmt->bind_param('ssiisi', $nama, $kategori, $harga, $stok, $namaGambar, $id);
             $stmt->execute();
-            if ($gambarBaruDipindah && $produk['gambar'] && is_file('../uploads/produk/' . $produk['gambar'])) {
-                unlink('../uploads/produk/' . $produk['gambar']);
+            if ($gambarBaruDipindah && $produk['gambar'] && is_file(__DIR__ . '/../uploads/produk/' . basename($produk['gambar']))) {
+                unlink(__DIR__ . '/../uploads/produk/' . basename($produk['gambar']));
             }
             header('Location: produk.php?info=Produk diperbarui.');
             exit;
         } catch (mysqli_sql_exception $e) {
             error_log('Admin product update failed for #' . $id . ': ' . $e->getMessage());
-            if ($gambarBaruDipindah && is_file('../uploads/produk/' . $namaGambar)) {
-                unlink('../uploads/produk/' . $namaGambar);
+            if ($gambarBaruDipindah && is_file(__DIR__ . '/../uploads/produk/' . $namaGambar)) {
+                unlink(__DIR__ . '/../uploads/produk/' . $namaGambar);
             }
             $errors[] = 'Gagal memperbarui produk.';
         }

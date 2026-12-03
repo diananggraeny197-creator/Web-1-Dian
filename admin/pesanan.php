@@ -170,7 +170,7 @@ $ordersWithUnread = $notifData['orders'];
                     <p>
                         Total: <strong><?= rupiah($o['total']) ?></strong> |
                         Bayar: <?= htmlspecialchars($o['metode_pembayaran']) ?>
-                        <?php if ($o['bukti_transfer'] && file_exists('../uploads/bukti/' . $o['bukti_transfer'])): ?>
+                        <?php if ($o['bukti_transfer'] && is_file(__DIR__ . '/../uploads/bukti/' . basename($o['bukti_transfer']))): ?>
                             <a href="../bukti_transfer.php?id=<?= (int)$o['id_pesanan'] ?>" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Lihat Bukti</a>
                         <?php endif; ?>
                     </p>

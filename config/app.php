@@ -1,4 +1,6 @@
 <?php
+date_default_timezone_set('Asia/Jakarta');
+
 $localConfig = is_file(__DIR__ . '/app.local.php') ? require __DIR__ . '/app.local.php' : [];
 $readEnvironmentValue = static function ($name, $default) use ($localConfig) {
     if (isset($localConfig[$name])) {
@@ -31,5 +33,6 @@ return [
         'password' => $databasePassword,
         'name' => $readEnvironmentValue('DB_NAME', 'e_grocery'),
     ],
+    'whatsapp_phone' => $readEnvironmentValue('WHATSAPP_PHONE', ''),
     'session_cookie_secure' => $secureCookie,
 ];

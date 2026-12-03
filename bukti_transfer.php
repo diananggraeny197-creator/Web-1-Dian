@@ -29,7 +29,7 @@ if (
     exit('Bukti tidak ditemukan.');
 }
 
-$filePath = __DIR__ . '/uploads/bukti/' . $order['bukti_transfer'];
+$filePath = __DIR__ . '/uploads/bukti/' . basename($order['bukti_transfer']);
 if (!is_file($filePath)) {
     http_response_code(404);
     exit('Bukti tidak ditemukan.');

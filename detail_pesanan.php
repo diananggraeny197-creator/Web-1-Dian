@@ -1,6 +1,7 @@
 <?php
 require_once 'config/koneksi.php';
 require_once 'includes/notifications.php';
+require_once 'includes/wa.php';
 
 $idPelanggan = isset($_SESSION['id_pelanggan']) ? (int)$_SESSION['id_pelanggan'] : 0;
 $idPesanan = isset($_GET['id']) ? (int)$_GET['id'] : 0;
@@ -21,11 +22,6 @@ $pesanan = $resultPesanan->fetch_assoc();
 if (!$pesanan) {
     die('Pesanan tidak ditemukan.');
 }
-
-$stmtUnread = $conn->prepare("SELECT COUNT(*) AS total FROM pesan WHERE id_pesanan = ? AND pengirim = 'admin' AND dibaca = 0");
-$stmtUnread->bind_param('i', $idPesanan);
-$stmtUnread->execute();
-$pesanAdminBelumDibaca = (int)$stmtUnread->get_result()->fetch_assoc()['total'];
 
 /*
  * Ambil detail pesanan
@@ -148,8 +144,8 @@ $total = 0;
     </div>
 
 
-    <div class="table-responsive">
-    <table class="table">
+    <div class="table-responsive mobile-table-wrapper">
+    <table class="table responsive-card-table order-detail-table">
 
         <thead>
             <tr>
@@ -172,21 +168,21 @@ $total = 0;
 
             <tr>
 
-                <td>
+                <td class="order-product">
                     <?= htmlspecialchars(
                         $d['nama_produk'] ?? 'Produk terhapus'
                     ) ?>
                 </td>
 
-                <td>
+                <td class="order-price" data-label="Harga">
                     <?= rupiah($d['harga']) ?>
                 </td>
 
-                <td>
+                <td class="order-quantity" data-label="Jumlah">
                     <?= (int)$d['jumlah'] ?>
                 </td>
 
-                <td>
+                <td class="order-subtotal" data-label="Subtotal">
                     <?= rupiah($subtotal) ?>
                 </td>
 
@@ -239,12 +235,13 @@ $total = 0;
     <?php if (in_array($pesanan['status_pesanan'], ['Menunggu', 'Diproses', 'Dikirim'])): ?>
     <div style="display:flex; gap:10px; margin-top:20px; flex-wrap:wrap; justify-content:center;">
         <a href="lacak.php?id=<?= (int)$pesanan['id_pesanan'] ?>" class="btn btn-primary">📍 Lacak Pesanan</a>
-        <a href="chat.php?id=<?= (int)$pesanan['id_pesanan'] ?>" class="btn btn-outline">
-            💬 Chat Admin
-            <span data-room-unread-badge="<?= (int)$pesanan['id_pesanan'] ?>" class="badge" style="margin-left:6px; background:#d33; color:#fff; display:<?= $pesanAdminBelumDibaca > 0 ? 'inline-flex' : 'none' ?>;">
-                <?= $pesanAdminBelumDibaca ?> baru
-            </span>
-        </a>
+        <?php if ($appConfig['whatsapp_phone'] !== ''): ?>
+            <a href="<?= htmlspecialchars(build_wa_link($appConfig['whatsapp_phone'], 'Halo admin, saya ingin menanyakan pesanan #' . (int)$pesanan['id_pesanan'] . '.'), ENT_QUOTES, 'UTF-8') ?>" class="btn btn-outline" target="_blank" rel="noopener noreferrer">
+                💬 Hubungi Admin via WhatsApp
+            </a>
+        <?php else: ?>
+            <span class="hint">WhatsApp admin belum dikonfigurasi.</span>
+        <?php endif; ?>
     </div>
     <?php endif; ?>
 

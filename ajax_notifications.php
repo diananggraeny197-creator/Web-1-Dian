@@ -1,5 +1,6 @@
 <?php
 require_once 'config/koneksi.php';
+require_once 'includes/wa.php';
 
 header('Content-Type: application/json');
 header('Cache-Control: no-cache, no-store, must-revalidate');
@@ -84,7 +85,9 @@ if ($idPelanggan > 0) {
                     : "Pesan baru dari admin di pesanan #$idPesanan",
                 'link' => $statusChanged
                     ? $basePath . '/detail_pesanan.php?id=' . $idPesanan
-                    : $basePath . '/chat.php?id=' . $idPesanan
+                    : ($appConfig['whatsapp_phone'] !== ''
+                        ? build_wa_link($appConfig['whatsapp_phone'], 'Halo admin, saya ingin menanyakan pesanan #' . $idPesanan . '.')
+                        : $basePath . '/detail_pesanan.php?id=' . $idPesanan)
             ];
             $newNotificationCount++;
         }

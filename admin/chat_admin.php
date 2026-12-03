@@ -34,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['isi'])) {
         $stmt->execute();
         
         if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
-            header('Content-Type: application/json');
+            header('Content-Type: application/json; charset=utf-8');
             echo json_encode(['status' => 'success']);
             exit;
         }
@@ -87,6 +87,7 @@ $lastId = 0;
         .chat-form { padding: 12px 16px; border-top: 1px solid #eef0ee; display: flex; gap: 8px; }
         .chat-form input { flex: 1; padding: 10px 14px; border: 1px solid #ccc; border-radius: 20px; font-size: .95rem; }
         .chat-form button { padding: 10px 18px; border-radius: 20px; }
+        #chatSendStatus { min-height: 1.2em; padding: 0 16px 8px; color: #a33; font-size: .85rem; }
         .back-link { display: inline-block; margin-bottom: 16px; color: #1f7a4d; text-decoration: none; }
         .back-link:hover { text-decoration: underline; }
         .empty-chat { text-align: center; color: #888; padding: 40px; }
@@ -136,6 +137,7 @@ $lastId = 0;
                 <input type="text" name="isi" id="chatInput" placeholder="Balas pesan..." required autocomplete="off">
                 <button type="submit" class="btn btn-primary">Kirim Balasan</button>
             </form>
+            <p id="chatSendStatus" role="status" aria-live="polite"></p>
         </div>
     </main>
 
@@ -143,6 +145,7 @@ $lastId = 0;
         const chatMessages = document.getElementById('chatMessages');
         const chatForm = document.getElementById('chatForm');
         const chatInput = document.getElementById('chatInput');
+        const chatSendStatus = document.getElementById('chatSendStatus');
         const btnNotification = document.getElementById('btnNotification');
         const notifStatus = document.getElementById('notifStatus');
         const idPesanan = <?= $idPesanan ?>;
@@ -243,7 +246,7 @@ $lastId = 0;
             if ('Notification' in window && Notification.permission === 'granted') {
                 new Notification('Pesan Baru dari Pelanggan', {
                     body: msg.isi,
-                    icon: 'https://cdn-icons-png.flaticon.com/512/732/732200.png',
+                    icon: '../images/icon-192.png',
                     tag: 'chat-' + msg.id_pesan
                 });
             }
@@ -315,8 +318,14 @@ $lastId = 0;
                 credentials: 'same-origin',
                 cache: 'no-store'
             })
-            .then(r => r.json())
-            .then(() => loadMessages())
+            .then(r => {
+                if (!r.ok) throw new Error('Mark-read request failed: HTTP ' + r.status);
+                return r.json();
+            })
+            .then(data => {
+                if (!data || data.status !== 'success') throw new Error('Invalid mark-read response');
+                loadMessages();
+            })
             .catch(err => console.error('Mark read error:', err));
         }
 
@@ -398,20 +407,35 @@ $lastId = 0;
 
             const formData = new FormData(chatForm);
             formData.set('isi', isi);
-
-            chatInput.value = '';
+            const submitButton = chatForm.querySelector('button[type="submit"]');
+            submitButton.disabled = true;
+            chatSendStatus.textContent = '';
             scrollChatToBottom();
 
-            fetch('chat_admin.php?id=' + idPesanan, { 
+            fetch('chat_admin.php?id=' + encodeURIComponent(idPesanan), {
                 method: 'POST', 
                 body: formData,
-                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
             })
-            .then(() => {
+            .then(response => {
+                if (!response.ok) throw new Error('Send message failed: HTTP ' + response.status);
+                return response.json();
+            })
+            .then(data => {
+                if (!data || data.status !== 'success') throw new Error('Invalid send-message response');
+                chatInput.value = '';
+                chatSendStatus.textContent = '';
                 loadMessages();
                 scrollChatToBottom();
             })
-            .catch(err => console.error(err));
+            .catch(err => {
+                chatSendStatus.textContent = 'Pesan gagal dikirim. Coba lagi; teks pesan tetap tersedia.';
+                console.error(err);
+            })
+            .finally(() => {
+                submitButton.disabled = false;
+            });
         });
 
         // Initialize notification UI on load
@@ -433,7 +457,7 @@ $lastId = 0;
         // Tandai room ini terbaca via AJAX saat halaman dibuka.
         markRoomAsRead();
         // Cek pesan baru + status centang baca setiap 1 detik.
-        setInterval(loadMessages, 1000);
+        setInterval(loadMessages, 5000);
     </script>
 <?php
 $notifData = $GLOBALS['unreadData'] ?? ['chat'=>0,'orders'=>0,'is_admin'=>false,'is_customer'=>false,'user_id'=>0];

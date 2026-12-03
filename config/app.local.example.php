@@ -6,5 +6,6 @@ return [
     'DB_NAME' => 'if0_XXXXXXXX_egrocery',
     'DB_USER' => 'if0_XXXXXXXX',
     'DB_PASSWORD' => 'ISI_PASSWORD_DATABASE',
+    'WHATSAPP_PHONE' => '089630884594',
     'SESSION_COOKIE_SECURE' => '1',
 ];
