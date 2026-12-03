@@ -2,7 +2,7 @@
 
 Aplikasi toko sembako online berbasis PHP dan MySQL. Pelanggan dapat melihat produk, membuat pesanan, memilih pengiriman, dan berkomunikasi dengan admin. Admin mengelola produk serta memproses pesanan.
 
-🌐 **Live Website:** [https://egrocery-dian.freedev.app](https://egrocery-dian.freedev.app)
+🌐 **Live Website:** [https://egrocery-dian.freedev.app/](https://egrocery-dian.freedev.app/)
 
 
 ## Teknologi
@@ -95,10 +95,11 @@ e-grocery/
 
 ### Akun demo
 
-Repository tidak menyediakan password demo tetap atau akun admin default. Untuk demonstrasi:
+Repository dan website live tidak menyediakan kredensial demo tetap yang dapat dibagikan dari dokumentasi ini. Jangan menyimpan username/password akun live di README atau repository publik.
 
-- **Pelanggan:** daftar melalui website menggunakan email uji seperti `demo@example.test` dan password yang Anda pilih.
-- **Admin:** buat username seperti `admin-demo` dengan langkah CLI di atas. Gunakan password sementara yang kuat dan jangan menggunakannya kembali di hosting publik.
+- **Pelanggan:** buat akun melalui menu **Daftar** di website live. Gunakan email uji yang dapat Anda akses dan password unik.
+- **Admin:** pemilik website perlu membuat akun admin sementara pada database hosting sebelum demonstrasi. Jika hosting tidak menyediakan CLI, ikuti langkah pembuatan hash dan SQL pada bagian [Konfigurasi hosting](#konfigurasi-hosting), lalu bagikan kredensial hanya secara pribadi kepada penguji.
+- Alur pemesanan dan chat memerlukan akun pelanggan; pengujian dashboard dan pemrosesan pesanan memerlukan akun admin. Hapus atau nonaktifkan akun sementara setelah penilaian.
 
 Untuk menambahkan katalog contoh tambahan ke database lokal, jalankan `D:\xampp\php\php.exe D:\xampp\htdocs\e-grocery\tools\seed_products.php` dari PowerShell. Perintah ini melewati produk yang namanya sudah ada.
 
