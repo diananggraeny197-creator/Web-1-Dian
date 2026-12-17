@@ -1,0 +1,25 @@
+/* Identitas visual tambahan di atas Bootstrap — tidak menimpa komponen Bootstrap. */
+:root {
+  --w14-navy: #21295c;
+  --w14-teal: #065a82;
+  --w14-amber: #b45309;
+  --w14-line: #d3dce6;
+}
+body { background: #f7f9fc; color: #1b2430; }
+.site-header { background: var(--w14-navy); color: #fff; }
+.brand { font-weight: 700; letter-spacing: .02em; }
+.tagline { font-size: .8rem; opacity: .8; }
+.panel {
+  background: #fff;
+  border: 1px solid var(--w14-line);
+  border-radius: .6rem;
+  padding: 1.25rem;
+}
+.hint, .detail { color: #5b6b76; font-size: .9rem; }
+.detail[data-state="pilih"] { color: var(--w14-teal); font-weight: 600; }
+.produk { border-top: 3px solid var(--w14-teal); }
+.produk .kategori { text-transform: capitalize; }
+.status { font-size: .9rem; margin-bottom: .5rem; }
+/* Fokus tetap terlihat saat navigasi keyboard */
+:focus-visible { outline: 3px solid var(--w14-amber); outline-offset: 2px; }
+.legacy-note { border-left: 4px solid var(--w14-amber); padding-left: .75rem; }
